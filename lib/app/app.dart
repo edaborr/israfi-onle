@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
@@ -17,7 +18,7 @@ class IsrafiOnleApp extends StatelessWidget {
   }
 }
 
-/// Geçici ekran: temayı görsele göre denemek için. Sonraki adımda silinecek.
+/// Geçici ekran: temayı görsele göre denemek için.
 class _ThemePreviewScreen extends StatefulWidget {
   const _ThemePreviewScreen();
 
@@ -27,6 +28,7 @@ class _ThemePreviewScreen extends StatefulWidget {
 
 class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
   static const _filters = ['Tümü', 'Yaklaşan', 'Tarihi geçti', 'Meyve-Sebze'];
+
   int _tab = 1;
   int _chip = 0;
 
@@ -41,8 +43,9 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
         children: [
           Text(
             'Merhaba, Eda',
-            style: textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 16),
           Row(
@@ -106,8 +109,10 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
           const SizedBox(height: 16),
           Card(
             child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
               leading: Container(
                 width: 48,
                 height: 48,
@@ -146,9 +151,21 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
           ),
           const SizedBox(height: 20),
           ElevatedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.add_circle_outline),
-            label: const Text('Ürün ekle'),
+            onPressed: () {
+              final isInitialized = Firebase.apps.isNotEmpty;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    isInitialized
+                        ? 'Firebase başarıyla başlatıldı!'
+                        : 'Firebase henüz başlatılmadı.',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.cloud_done_outlined),
+            label: const Text('Firebase bağlantısını kontrol et'),
           ),
         ],
       ),
@@ -198,6 +215,7 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = urgent ? AppColors.alertRed : AppColors.textPrimary;
+
     return Card(
       color: urgent ? AppColors.peach : AppColors.white,
       child: Padding(
