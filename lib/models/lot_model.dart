@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class LotModel {
   final String id;
   final String productId;
@@ -23,7 +25,7 @@ class LotModel {
       'productId': productId,
       'quantity': quantity,
       'unit': unit,
-      'expiryDate': expiryDate,
+      'expiryDate': Timestamp.fromDate(expiryDate),
       'dateType': dateType,
       'batchNumber': batchNumber,
     };
@@ -36,7 +38,7 @@ class LotModel {
       productId: map['productId'] as String,
       quantity: (map['quantity'] as num).toDouble(),
       unit: map['unit'] as String,
-      expiryDate: (map['expiryDate'] as dynamic).toDate(),
+      expiryDate: (map['expiryDate'] as Timestamp).toDate(),
       dateType: map['dateType'] as String,
       batchNumber: map['batchNumber'] as String,
     );
