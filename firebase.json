@@ -1,1 +1,24 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"israfi-onle","appId":"1:1053132069892:android:a2c39e661ad0638d0ce951","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"israfi-onle","configurations":{"android":"1:1053132069892:android:a2c39e661ad0638d0ce951"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "israfi-onle",
+          "appId": "1:1053132069892:android:a2c39e661ad0638d0ce951",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "israfi-onle",
+          "configurations": {
+            "android": "1:1053132069892:android:a2c39e661ad0638d0ce951"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

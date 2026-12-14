@@ -1,0 +1,84 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(workspaceId) {
+      return signedIn() &&
+        exists(
+          /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
+        );
+    }
+
+    function isOwner(workspaceId) {
+      return isMember(workspaceId) &&
+        get(
+          /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
+        ).data.role == 'owner';
+    }
+
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn()
+        && memberId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read, write: if signedIn()
+        && request.auth.uid == userId;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow read: if isMember(workspaceId);
+      allow update, delete: if isOwner(workspaceId);
+
+      match /members/{memberId} {
+        allow read: if isMember(workspaceId);
+
+        allow create: if isOwner(workspaceId)
+          || (
+            signedIn()
+            && memberId == request.auth.uid
+            && request.resource.data.role == 'owner'
+            && get(
+              /databases/$(database)/documents/workspaces/$(workspaceId)
+            ).data.ownerId == request.auth.uid
+          );
+
+        allow update, delete: if isOwner(workspaceId);
+      }
+
+      match /products/{productId} {
+        allow read, write: if isMember(workspaceId);
+      }
+
+      match /lots/{lotId} {
+        allow read, write: if isMember(workspaceId);
+      }
+
+      match /movements/{movementId} {
+        allow read: if isMember(workspaceId);
+
+        allow create: if isMember(workspaceId)
+          && request.resource.data.userId == request.auth.uid;
+
+        allow update, delete: if isMember(workspaceId);
+      }
+
+      match /shoppingList/{itemId} {
+        allow read, write: if isMember(workspaceId);
+      }
+    }
+
+    match /recipes/{recipeId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}
