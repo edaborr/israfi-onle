@@ -6,12 +6,40 @@ class ShoppingListService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
   // Alışveriş listesine ürün ekler.
-  Future<void> addItem(String workspaceId, ShoppingItemModel item) async {
-    await _db
+  Future<void> addItem(
+    String workspaceId,
+    ShoppingItemModel item,
+  ) async {
+    final name = item.name.trim();
+
+    if (name.isEmpty) {
+      throw Exception('Ürün adı boş olamaz.');
+    }
+
+    final collection = _db
         .collection('workspaces')
         .doc(workspaceId)
-        .collection('shoppingList')
-        .add(item.toMap());
+        .collection('shoppingList');
+
+    final snapshot = await collection
+        .where('isPurchased', isEqualTo: false)
+        .get(const GetOptions(source: Source.server));
+
+    final alreadyExists = snapshot.docs.any((doc) {
+      final existingName = doc.data()['name'] as String;
+
+      return existingName.trim().toLowerCase() ==
+          name.toLowerCase();
+    });
+
+    if (alreadyExists) {
+      throw Exception('Bu ürün zaten alışveriş listesinde.');
+    }
+
+    await collection.add({
+      ...item.toMap(),
+      'name': name,
+    });
   }
 
   // Alışveriş listesindeki ürünleri getirir.

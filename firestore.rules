@@ -15,38 +15,84 @@ service cloud.firestore {
         );
     }
 
-    function isOwner(workspaceId) {
-      return isMember(workspaceId) &&
-        get(
-          /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
-        ).data.role == 'owner';
+    function memberRole(workspaceId) {
+      return get(
+        /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)
+      ).data.role;
     }
 
+    function isOwner(workspaceId) {
+      return isMember(workspaceId)
+        && memberRole(workspaceId) == 'owner'
+        && get(
+          /databases/$(database)/documents/workspaces/$(workspaceId)
+        ).data.ownerId == request.auth.uid;
+    }
+
+    function isManager(workspaceId) {
+      return isMember(workspaceId)
+        && memberRole(workspaceId) == 'manager';
+    }
+
+    function canManage(workspaceId) {
+      return isOwner(workspaceId) || isManager(workspaceId);
+    }
+
+    function canOperate(workspaceId) {
+      return isMember(workspaceId)
+        && memberRole(workspaceId) in [
+          'owner', 'manager', 'employee'
+        ];
+    }
+
+    function isBusiness(workspaceId) {
+      return get(
+        /databases/$(database)/documents/workspaces/$(workspaceId)
+      ).data.type == 'business';
+    }
+
+    function validStaffRole(role) {
+      return role in ['manager', 'employee'];
+    }
+
+    // Kullanıcının kendi üyeliklerini sorgulaması.
     match /{path=**}/members/{memberId} {
       allow read: if signedIn()
         && resource.data.userId == request.auth.uid;
     }
 
+    // Kullanıcı profilleri.
     match /users/{userId} {
       allow read, write: if signedIn()
         && request.auth.uid == userId;
     }
 
     match /workspaces/{workspaceId} {
+
       allow create: if signedIn()
-        && request.resource.data.ownerId == request.auth.uid;
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.type in ['home', 'business'];
 
       allow read: if isMember(workspaceId);
-      allow update, delete: if isOwner(workspaceId);
+
+      allow update: if isOwner(workspaceId)
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.type == resource.data.type;
+
+      // Alt koleksiyonların sahipsiz kalmasını önlemek için
+      // istemciden doğrudan çalışma alanı silinmesini engeller.
+      allow delete: if false;
 
       match /members/{memberId} {
-        allow read: if isMember(workspaceId);
+
+        allow read: if canManage(workspaceId)
+          || (signedIn() && request.auth.uid == memberId);
 
         allow create: if
-          request.resource.data.userId == memberId
+          request.resource.data.keys().hasOnly(['userId', 'role'])
+          && request.resource.data.userId == memberId
           && (
-            isOwner(workspaceId)
-            || (
+            (
               signedIn()
               && memberId == request.auth.uid
               && request.resource.data.role == 'owner'
@@ -54,33 +100,153 @@ service cloud.firestore {
                 /databases/$(database)/documents/workspaces/$(workspaceId)
               ).data.ownerId == request.auth.uid
             )
+            ||
+            (
+              isOwner(workspaceId)
+              && isBusiness(workspaceId)
+              && validStaffRole(request.resource.data.role)
+              && exists(
+                /databases/$(database)/documents/users/$(memberId)
+              )
+            )
           );
 
         allow update: if isOwner(workspaceId)
-          && request.resource.data.userId == memberId;
+          && isBusiness(workspaceId)
+          && resource.data.role != 'owner'
+          && request.resource.data.userId == memberId
+          && validStaffRole(request.resource.data.role)
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['role']);
 
-        allow delete: if isOwner(workspaceId);
+        allow delete: if isOwner(workspaceId)
+          && isBusiness(workspaceId)
+          && resource.data.role != 'owner';
       }
 
       match /products/{productId} {
-        allow read, write: if isMember(workspaceId);
+        allow read: if canOperate(workspaceId);
+        allow create, update, delete: if canManage(workspaceId);
+      }
+
+      function validQuantity(quantity) {
+        return quantity is number
+          && quantity >= 0
+          && quantity <= 1000000000;
+      }
+
+      function lotPath(workspaceId, lotId) {
+        return /databases/$(database)/documents/workspaces/$(workspaceId)/lots/$(lotId);
+      }
+
+      function movementPath(workspaceId, movementId) {
+        return /databases/$(database)/documents/workspaces/$(workspaceId)/movements/$(movementId);
+      }
+
+      function validStockChange(before, after, movement) {
+        return validQuantity(before.quantity)
+          && validQuantity(after.quantity)
+          && validQuantity(movement.quantity)
+          && movement.quantity > 0
+          && movement.userId == request.auth.uid
+          && (
+            (
+              movement.type == 'entry'
+              && after.quantity ==
+                before.quantity + movement.quantity
+            )
+            ||
+            (
+              movement.type in ['consumption', 'waste']
+              && after.quantity ==
+                before.quantity - movement.quantity
+            )
+          );
       }
 
       match /lots/{lotId} {
-        allow read, write: if isMember(workspaceId);
+        allow read: if canOperate(workspaceId);
+
+        allow create: if canManage(workspaceId)
+          && validQuantity(request.resource.data.quantity)
+          && !('lastMovementId' in request.resource.data);
+
+        allow update: if canOperate(workspaceId)
+          && validQuantity(request.resource.data.quantity)
+          && (
+            (
+              canManage(workspaceId)
+              && !request.resource.data.diff(resource.data)
+                .affectedKeys().hasAny([
+                  'quantity', 'lastMovementId'
+                ])
+            )
+            ||
+            (
+              request.resource.data.diff(resource.data)
+                .affectedKeys().hasOnly([
+                  'quantity', 'lastMovementId'
+                ])
+              && request.resource.data.lastMovementId is string
+              && !exists(movementPath(
+                workspaceId,
+                request.resource.data.lastMovementId
+              ))
+              && getAfter(movementPath(
+                workspaceId,
+                request.resource.data.lastMovementId
+              )).data.lotId == lotId
+              && validStockChange(
+                resource.data,
+                request.resource.data,
+                getAfter(movementPath(
+                  workspaceId,
+                  request.resource.data.lastMovementId
+                )).data
+              )
+            )
+          );
+
+        allow delete: if canManage(workspaceId)
+          && resource.data.quantity == 0
+          && !('lastMovementId' in resource.data);
       }
 
       match /movements/{movementId} {
-        allow read: if isMember(workspaceId);
+        allow read: if canOperate(workspaceId);
 
-        allow create: if isMember(workspaceId)
-          && request.resource.data.userId == request.auth.uid;
+        allow create: if canOperate(workspaceId)
+          && request.resource.data.keys().hasOnly([
+            'lotId', 'type', 'quantity',
+            'userId', 'createdAt'
+          ])
+          && request.resource.data.lotId is string
+          && request.resource.data.createdAt is timestamp
+          && exists(lotPath(
+            workspaceId,
+            request.resource.data.lotId
+          ))
+          && getAfter(lotPath(
+            workspaceId,
+            request.resource.data.lotId
+          )).data.lastMovementId == movementId
+          && validStockChange(
+            get(lotPath(
+              workspaceId,
+              request.resource.data.lotId
+            )).data,
+            getAfter(lotPath(
+              workspaceId,
+              request.resource.data.lotId
+            )).data,
+            request.resource.data
+          );
 
-        allow update, delete: if isMember(workspaceId);
+        allow update, delete: if false;
       }
 
       match /shoppingList/{itemId} {
-        allow read, write: if isMember(workspaceId);
+        allow read, write: if canOperate(workspaceId);
       }
     }
 
