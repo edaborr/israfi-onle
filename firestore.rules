@@ -1,3 +1,4 @@
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -23,7 +24,7 @@ service cloud.firestore {
 
     match /{path=**}/members/{memberId} {
       allow read: if signedIn()
-        && memberId == request.auth.uid;
+        && resource.data.userId == request.auth.uid;
     }
 
     match /users/{userId} {
@@ -41,17 +42,24 @@ service cloud.firestore {
       match /members/{memberId} {
         allow read: if isMember(workspaceId);
 
-        allow create: if isOwner(workspaceId)
-          || (
-            signedIn()
-            && memberId == request.auth.uid
-            && request.resource.data.role == 'owner'
-            && get(
-              /databases/$(database)/documents/workspaces/$(workspaceId)
-            ).data.ownerId == request.auth.uid
+        allow create: if
+          request.resource.data.userId == memberId
+          && (
+            isOwner(workspaceId)
+            || (
+              signedIn()
+              && memberId == request.auth.uid
+              && request.resource.data.role == 'owner'
+              && get(
+                /databases/$(database)/documents/workspaces/$(workspaceId)
+              ).data.ownerId == request.auth.uid
+            )
           );
 
-        allow update, delete: if isOwner(workspaceId);
+        allow update: if isOwner(workspaceId)
+          && request.resource.data.userId == memberId;
+
+        allow delete: if isOwner(workspaceId);
       }
 
       match /products/{productId} {

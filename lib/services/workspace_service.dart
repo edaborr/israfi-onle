@@ -12,6 +12,7 @@ class WorkspaceService {
     // Çalışma alanı sahibini üye olarak ekler.
     await docRef.collection('members').doc(workspace.ownerId).set({
       'role': 'owner',
+      'userId': workspace.ownerId,
     });
 
     return docRef.id;
@@ -21,7 +22,7 @@ class WorkspaceService {
   Future<List<WorkspaceModel>> getUserWorkspaces(String userId) async {
     final memberSnapshot = await _db
         .collectionGroup('members')
-        .where(FieldPath.documentId, isEqualTo: userId)
+        .where('userId', isEqualTo: userId)
         .get();
 
     final List<WorkspaceModel> workspaces = [];

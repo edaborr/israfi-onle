@@ -34,7 +34,10 @@ class AuthService {
     });
 
     // Kullanıcıyı çalışma alanına sahip olarak ekle
-    await workspace.collection('members').doc(user.uid).set({'role': 'owner'});
+    await workspace.collection('members').doc(user.uid).set({
+      'role': 'owner',
+      'userId': user.uid,
+    });
 
     return credential;
   }
