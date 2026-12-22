@@ -1,12 +1,12 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../shell/main_shell.dart';
+import '../session/session_gate.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 import 'registration_state.dart';
 
-/// Oturum varsa ana menü, yoksa giriş/kayıt ekranını gösterir.
+/// Oturum varsa oturum yükleyicisi (ana menü), yoksa giriş/kayıt ekranını gösterir.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -33,7 +33,7 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
             if (snapshot.hasData && !registering) {
-              return const MainShell();
+              return SessionGate(uid: snapshot.data!.uid);
             }
             return const _AuthFlow();
           },
