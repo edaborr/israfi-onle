@@ -14,21 +14,29 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+  int _refreshTick = 0;
 
-  static const _screens = <Widget>[
-    HomeScreen(),
-    StockScreen(),
-    SuggestionsScreen(),
-    ProfileScreen(),
-  ];
+  void _navigateToTab(int tabIndex) {
+    setState(() {
+      _index = tabIndex;
+      _refreshTick++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final screens = <Widget>[
+      HomeScreen(onNavigateTab: _navigateToTab, refreshTick: _refreshTick),
+      StockScreen(refreshTick: _refreshTick),
+      SuggestionsScreen(refreshTick: _refreshTick),
+      const ProfileScreen(),
+    ];
+
     return Scaffold(
-      body: IndexedStack(index: _index, children: _screens),
+      body: IndexedStack(index: _index, children: screens),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _navigateToTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
