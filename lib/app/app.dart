@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/widgets.dart';
 
 class IsrafiOnleApp extends StatelessWidget {
   const IsrafiOnleApp({super.key});
@@ -18,7 +19,7 @@ class IsrafiOnleApp extends StatelessWidget {
   }
 }
 
-/// Geçici ekran: temayı görsele göre denemek için.
+/// Geçici ekran: bileşenleri denemek için. Alt menü adımında silinecek.
 class _ThemePreviewScreen extends StatefulWidget {
   const _ThemePreviewScreen();
 
@@ -37,7 +38,7 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tema önizleme')),
+      appBar: AppBar(title: const Text('Bileşen önizleme')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -48,10 +49,10 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: const [
+          const Row(
+            children: [
               Expanded(
-                child: _SummaryCard(
+                child: SummaryCard(
                   icon: Icons.inventory_2_outlined,
                   label: 'Toplam ürün',
                   value: '24',
@@ -59,7 +60,7 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
               ),
               SizedBox(width: 10),
               Expanded(
-                child: _SummaryCard(
+                child: SummaryCard(
                   icon: Icons.warning_amber_rounded,
                   label: 'Tüketilmeli',
                   value: '3',
@@ -68,7 +69,7 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
               ),
               SizedBox(width: 10),
               Expanded(
-                child: _SummaryCard(
+                child: SummaryCard(
                   icon: Icons.format_list_bulleted,
                   label: 'Alışveriş listesi',
                   value: '5',
@@ -77,76 +78,39 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          const TextField(
-            decoration: InputDecoration(
-              hintText: 'Ürün ara...',
-              prefixIcon: Icon(Icons.search),
-            ),
+          SectionHeader(
+            title: 'Öncelikli tüket',
+            actionLabel: 'Tümünü gör',
+            onAction: () {},
           ),
           const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < _filters.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(_filters[i]),
-                      selected: _chip == i,
-                      onSelected: (_) => setState(() => _chip = i),
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        color: _chip == i
-                            ? AppColors.white
-                            : AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          FilterChipBar(
+            labels: _filters,
+            selectedIndex: _chip,
+            onSelected: (i) => setState(() => _chip = i),
+          ),
+          const SizedBox(height: 12),
+          const ProductTile(
+            name: 'Süt',
+            quantityText: '1 Litre',
+            dateText: '14.12.2026',
+            statusColor: AppColors.alertRed,
+            icon: Icons.local_drink_outlined,
+          ),
+          const SizedBox(height: 10),
+          const ProductTile(
+            name: 'Ispanak',
+            quantityText: '250 g',
+            dateText: '15.12.2026',
+            statusColor: AppColors.statusOrange,
+            icon: Icons.eco_outlined,
           ),
           const SizedBox(height: 16),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              leading: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.lightGreen,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.local_drink_outlined,
-                  color: AppColors.primaryGreen,
-                ),
-              ),
-              title: const Text(
-                'Süt',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text('1 Litre'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: const [
-                  Icon(Icons.circle, size: 8, color: AppColors.alertRed),
-                  SizedBox(width: 6),
-                  Text('14.12.2026', style: TextStyle(fontSize: 13)),
-                  Icon(Icons.chevron_right),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: const [
-              _Badge(label: '1 Litre', urgent: true),
+          const Row(
+            children: [
+              StatusBadge(label: '1 Litre', urgent: true),
               SizedBox(width: 8),
-              _Badge(label: '250 g'),
+              StatusBadge(label: '250 g'),
             ],
           ),
           const SizedBox(height: 20),
@@ -194,78 +158,6 @@ class _ThemePreviewScreenState extends State<_ThemePreviewScreen> {
             label: 'Profil',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.urgent = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final bool urgent;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = urgent ? AppColors.alertRed : AppColors.textPrimary;
-
-    return Card(
-      color: urgent ? AppColors.peach : AppColors.white,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Column(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge({required this.label, this.urgent = false});
-
-  final String label;
-  final bool urgent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: urgent ? AppColors.peach : AppColors.lightGreen,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: urgent ? AppColors.alertRed : AppColors.primaryGreen,
-        ),
       ),
     );
   }
