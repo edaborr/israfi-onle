@@ -131,7 +131,7 @@ class _StockScreenState extends State<StockScreen> {
     final diff = expDay.difference(today).inDays;
 
     if (diff < 0) return '${diff.abs()} gün geçti';
-    if (diff == 0) return 'Bugün SKT';
+    if (diff == 0) return 'Son gün bugün';
     return '$diff gün kaldı';
   }
 

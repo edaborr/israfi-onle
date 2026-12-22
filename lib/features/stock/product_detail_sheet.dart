@@ -6,6 +6,7 @@ import '../../core/widgets/widgets.dart';
 import '../../models/lot_model.dart';
 import '../../models/product_model.dart';
 import '../../services/lot_service.dart';
+import 'stock_movement_sheet.dart';
 
 Future<bool?> showProductDetailSheet({
   required BuildContext context,
@@ -223,6 +224,23 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 ErrorBanner(message: _error!),
                 const SizedBox(height: 12),
               ],
+              OutlinedButton.icon(
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        await showStockMovementSheet(
+                          context: context,
+                          workspaceId: widget.workspaceId,
+                          product: widget.product,
+                          lotService: widget.lotService,
+                        );
+                        _changed = true;
+                        await _reloadLots();
+                      },
+                icon: const Icon(Icons.swap_vert),
+                label: const Text('Tüketim / israf / geçmiş'),
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'Mevcut partiler',
                 style: TextStyle(fontWeight: FontWeight.w700),
