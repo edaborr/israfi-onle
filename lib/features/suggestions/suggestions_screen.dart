@@ -9,6 +9,7 @@ import '../../models/lot_model.dart';
 import '../../models/movement_model.dart';
 import '../../models/product_model.dart';
 import '../../models/shopping_item_model.dart';
+import '../../services/hybrid_recipe_service.dart';
 import '../../services/lot_service.dart';
 import '../../services/movement_service.dart';
 import '../../services/priority_service.dart';
@@ -30,14 +31,19 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   final MovementService _movementService = MovementService();
   final PriorityService _priorityService = PriorityService();
   final ShoppingListService _shoppingListService = ShoppingListService();
+  final HybridRecipeService _hybridRecipeService = HybridRecipeService();
+
   final TextEditingController _itemController = TextEditingController();
 
   String? _loadedWorkspaceId;
   int _loadedTick = -1;
   Future<Map<String, dynamic>>? _dataFuture;
 
-  bool _submitting = false;
+    bool _submitting = false;
   String? _error;
+
+  bool _recipesLoading = false;
+  Map<String, dynamic>? _recipes;
 
   @override
   void dispose() {
@@ -64,20 +70,29 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       movements: movements,
     );
 
+    
+
     shoppingItems.sort((a, b) {
       if (a.isPurchased != b.isPurchased) {
         return a.isPurchased ? 1 : -1;
       }
+
       return b.createdAt.compareTo(a.createdAt);
     });
 
     return <String, dynamic>{
       'priorityRows': priorityRows,
       'shoppingItems': shoppingItems,
+      'products': products,
+      'lots': lots,
+      'movements': movements,
     };
   }
 
-  void _ensureFuture(String workspaceId) {
+    void _ensureFuture(String workspaceId) {
+    if (_loadedWorkspaceId != null && _loadedWorkspaceId != workspaceId) {
+      _recipes = null;
+    }
     if (_loadedWorkspaceId != workspaceId ||
         _loadedTick != widget.refreshTick ||
         _dataFuture == null) {
@@ -89,17 +104,20 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   Future<void> _refresh(String workspaceId) async {
     final future = _loadData(workspaceId);
+
     setState(() {
       _loadedWorkspaceId = workspaceId;
       _loadedTick = widget.refreshTick;
       _dataFuture = future;
       _error = null;
     });
+
     await future;
   }
 
   Future<void> _addShoppingItem(String workspaceId) async {
     final name = _itemController.text.trim();
+
     if (name.isEmpty) {
       setState(() => _error = 'Ürün adı boş olamaz.');
       return;
@@ -117,8 +135,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         isPurchased: false,
         createdAt: DateTime.now(),
       );
+
       await _shoppingListService.addItem(workspaceId, item);
+
       _itemController.clear();
+
       await _refresh(workspaceId);
     } catch (e) {
       if (mounted) {
@@ -139,12 +160,14 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       _submitting = true;
       _error = null;
     });
+
     try {
       await _shoppingListService.updatePurchaseStatus(
         workspaceId,
         item.id,
         !item.isPurchased,
       );
+
       await _refresh(workspaceId);
     } catch (e) {
       if (mounted) {
@@ -162,8 +185,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       _submitting = true;
       _error = null;
     });
+
     try {
       await _shoppingListService.deleteItem(workspaceId, itemId);
+
       await _refresh(workspaceId);
     } catch (e) {
       if (mounted) {
@@ -178,20 +203,230 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
   String _formatQty(double value, String unit) {
     final isWhole = value == value.roundToDouble();
-    final text = isWhole ? value.toInt().toString() : value.toStringAsFixed(1);
+
+    final text = isWhole
+        ? value.toInt().toString()
+        : value.toStringAsFixed(1);
+
     return '$text $unit';
   }
 
   String _daysText(int days) {
     if (days < 0) return '${-days} gün geçti';
     if (days == 0) return 'Son gün bugün';
+
     return '$days gün kaldı';
   }
 
   String _levelText(String level) {
     if (level == 'high') return 'Yüksek';
     if (level == 'medium') return 'Orta';
+
     return 'Düşük';
+  }
+
+  void _showSavedRecipeDetails(Map<String, dynamic> recipe) {
+    final name = recipe['recipeName'] as String? ?? 'Tarif';
+    final description = recipe['description'] as String? ?? '';
+    final instructions = recipe['instructions'];
+
+    final matchedIngredients =
+        (recipe['matchedIngredients'] as List<dynamic>?)
+            ?.map((item) => item.toString())
+            .toList() ??
+        <String>[];
+
+    final missingIngredients =
+        (recipe['missingIngredients'] as List<dynamic>?)
+            ?.map((item) => item.toString())
+            .toList() ??
+        <String>[];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return _RecipeDetailSheet(
+          title: name,
+          description: description,
+          matchedIngredients: matchedIngredients,
+          missingIngredients: missingIngredients,
+          instructions: instructions,
+        );
+      },
+    );
+  }
+
+  void _showAiRecipeDetails(String recipe) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return _AiRecipeDetailSheet(recipe: recipe);
+      },
+    );
+  }
+
+    Future<void> _loadRecipes(Map<String, dynamic> data) async {
+    setState(() {
+      _recipesLoading = true;
+      _recipes = null;
+    });
+
+    try {
+      final result = await _hybridRecipeService
+          .getRecipeSuggestions(
+            products: (data['products'] as List<dynamic>).cast<ProductModel>(),
+            lots: (data['lots'] as List<dynamic>).cast<LotModel>(),
+            movements:
+                (data['movements'] as List<dynamic>).cast<MovementModel>(),
+          )
+          .timeout(const Duration(seconds: 45));
+
+      if (!mounted) return;
+      setState(() => _recipes = Map<String, dynamic>.from(result));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _recipes = <String, dynamic>{
+          'savedRecipes': <Map<String, dynamic>>[],
+          'aiRecipe': null,
+          'aiError': 'Tarif önerisi alınamadı. Biraz sonra tekrar deneyin.',
+        };
+      });
+    } finally {
+      if (mounted) setState(() => _recipesLoading = false);
+    }
+  }
+
+  Widget _buildRecipeArea(Map<String, dynamic>? data) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_recipes == null) ...[
+          const SectionHeader(title: 'Tarif önerileri'),
+          const SizedBox(height: 10),
+        ],
+        if (_recipesLoading)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Tarifler hazırlanıyor, birkaç saniye sürebilir.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else ...[
+          _buildRecipeSection(_recipes),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: data == null ? null : () => _loadRecipes(data),
+            icon: const Icon(Icons.auto_awesome),
+            label: Text(_recipes == null ? 'Tarif öner' : 'Yeni öneri iste'),
+          ),
+        ],
+        const SizedBox(height: 8),
+        const Text(
+          'Tarifler stoğunuza göre oluşturulur. Yapay zekâ çıktıları hatalı '
+          'olabilir. Uygulama hiçbir ürünün veya tarifin güvenli olduğunu '
+          'garanti etmez, tüketmeden önce ürünleri kendiniz kontrol edin.',
+          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecipeSection(Map<String, dynamic>? recipeSuggestions) {
+    if (recipeSuggestions == null) {
+      return const SizedBox.shrink();
+    }
+
+    final savedRecipes =
+        (recipeSuggestions['savedRecipes'] as List<dynamic>?)
+            ?.cast<Map<String, dynamic>>() ??
+        const <Map<String, dynamic>>[];
+
+    final aiRecipe = recipeSuggestions['aiRecipe'] as String?;
+
+    final savedRecipeError =
+        recipeSuggestions['savedRecipeError'] as String?;
+
+    final aiError = recipeSuggestions['aiError'] as String?;
+
+    if (savedRecipes.isEmpty && aiRecipe == null) {
+      final message =
+          aiError ??
+          savedRecipeError ??
+          'Stoktaki ürünlerle eşleşen bir tarif bulunamadı.';
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(title: 'Tarif önerileri'),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Tarif önerileri'),
+        const SizedBox(height: 10),
+
+        // Firebase'deki kayıtlı tarifler.
+        if (savedRecipes.isNotEmpty)
+          for (final recipe in savedRecipes.take(3))
+            _SavedRecipeCard(
+              recipe: recipe,
+              onTap: () => _showSavedRecipeDetails(recipe),
+            ),
+
+        // Gemini tarafından oluşturulan tarif.
+        if (aiRecipe != null) ...[
+          if (savedRecipes.isNotEmpty) const SizedBox(height: 10),
+          _AiRecipeCard(
+            onTap: () => _showAiRecipeDetails(aiRecipe),
+          ),
+        ],
+
+        if (aiRecipe == null && aiError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            aiError,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -211,19 +446,25 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     _ensureFuture(workspace.id);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('İsrafı önleme önerileri')),
+      appBar: AppBar(
+        title: const Text('İsrafı önleme önerileri'),
+      ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _dataFuture,
         builder: (context, snapshot) {
           final data = snapshot.data;
+
           final priorityRows =
               (data?['priorityRows'] as List<dynamic>?)
                   ?.cast<Map<String, dynamic>>() ??
               const <Map<String, dynamic>>[];
+
           final shoppingItems =
               (data?['shoppingItems'] as List<dynamic>?)
                   ?.cast<ShoppingItemModel>() ??
               const <ShoppingItemModel>[];
+
+           
 
           return RefreshIndicator(
             onRefresh: () => _refresh(workspace.id),
@@ -234,18 +475,27 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                   ErrorBanner(message: _error!),
                   const SizedBox(height: 12),
                 ],
-                const SectionHeader(title: 'Önce tüketilecek ürünler'),
+
+                const SectionHeader(
+                  title: 'Önce tüketilecek ürünler',
+                ),
+
                 const SizedBox(height: 8),
+
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     data == null)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
                   )
                 else if (snapshot.hasError && data == null)
                   Column(
                     children: [
-                      ErrorBanner(message: authErrorMessage(snapshot.error!)),
+                      ErrorBanner(
+                        message: authErrorMessage(snapshot.error!),
+                      ),
                       const SizedBox(height: 12),
                       ElevatedButton(
                         onPressed: () => _refresh(workspace.id),
@@ -259,7 +509,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                       padding: EdgeInsets.all(16),
                       child: Text(
                         'Öncelikli tüketilecek ürün bulunmuyor.',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   )
@@ -270,31 +522,50 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                         for (final row in priorityRows.take(5))
                           ListTile(
                             dense: true,
-                            title: Text(row['productName'] as String? ?? ''),
+                            title: Text(
+                              row['productName'] as String? ?? '',
+                            ),
                             subtitle: Text(
-                              '${_formatQty((row['totalQuantity'] as num).toDouble(), row['unit'] as String)}'
+                              '${_formatQty(
+                                (row['totalQuantity'] as num).toDouble(),
+                                row['unit'] as String,
+                              )}'
                               ' · ${_daysText(row['daysRemaining'] as int)}'
-                              ' · Puan: ${(row['priorityScore'] as double).round()}'
+                              ' · Puan: '
+                              '${(row['priorityScore'] as double).round()}'
                               '${row['hasExpiredTett'] == true ? '\nTETT tarihi geçmiş, tüketmeden önce kontrol et.' : ''}',
                             ),
                             trailing: StatusBadge(
-                              label: _levelText(row['priorityLevel'] as String),
+                              label: _levelText(
+                                row['priorityLevel'] as String,
+                              ),
                               urgent: row['priorityLevel'] == 'high',
                             ),
                           ),
                       ],
                     ),
                   ),
+
                 const SizedBox(height: 22),
-                const SectionHeader(title: 'Alışveriş listesi'),
+
+
+               _buildRecipeArea(data),
+                const SizedBox(height: 22),
+
+                const SectionHeader(
+                  title: 'Alışveriş listesi',
+                ),
+
                 const SizedBox(height: 10),
+
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _itemController,
                         textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _addShoppingItem(workspace.id),
+                        onSubmitted: (_) =>
+                            _addShoppingItem(workspace.id),
                         decoration: const InputDecoration(
                           hintText: 'Listeye ürün ekle',
                         ),
@@ -302,7 +573,6 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                     ),
                     const SizedBox(width: 10),
                     ElevatedButton(
-                      // Tema butonu tam genişlik istiyor; Row içinde sınırlamak gerekir.
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size(72, 52),
                       ),
@@ -313,21 +583,27 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                           ? const SizedBox(
                               height: 18,
                               width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
                             )
                           : const Text('Ekle'),
                     ),
                   ],
                 ),
+
                 const SizedBox(height: 12),
-                if (data != null) ...[
+
+                if (data != null)
                   if (shoppingItems.isEmpty)
                     const Card(
                       child: Padding(
                         padding: EdgeInsets.all(16),
                         child: Text(
                           'Alışveriş listesi boş.',
-                          style: TextStyle(color: AppColors.textSecondary),
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     )
@@ -346,7 +622,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                                 ),
                                 onPressed: _submitting
                                     ? null
-                                    : () => _togglePurchased(workspace.id, item),
+                                    : () => _togglePurchased(
+                                          workspace.id,
+                                          item,
+                                        ),
                               ),
                               title: Text(
                                 item.name,
@@ -374,8 +653,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                                     ),
                                     onPressed: _submitting
                                         ? null
-                                        : () =>
-                                            _deleteItem(workspace.id, item.id),
+                                        : () => _deleteItem(
+                                              workspace.id,
+                                              item.id,
+                                            ),
                                   ),
                                 ],
                               ),
@@ -383,11 +664,457 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                         ],
                       ),
                     ),
-                ],
               ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _SavedRecipeCard extends StatelessWidget {
+  const _SavedRecipeCard({
+    required this.recipe,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> recipe;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = recipe['recipeName'] as String? ?? 'Tarif';
+
+    final description =
+        recipe['description'] as String? ??
+        'Stoktaki ürünlerinizle hazırlanabilecek bir tarif.';
+
+    final matchPercentage =
+        (recipe['matchPercentage'] as num?)?.round() ?? 0;
+
+    final hasAllIngredients =
+        recipe['hasAllIngredients'] == true;
+
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.restaurant_menu_outlined,
+                  color: AppColors.primaryGreen,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      hasAllIngredients
+                          ? 'Tüm malzemeler stokta · %$matchPercentage eşleşme'
+                          : '%$matchPercentage malzeme stokta',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiRecipeCard extends StatelessWidget {
+  const _AiRecipeCard({
+    required this.onTap,
+  });
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome,
+                  color: AppColors.primaryGreen,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Yapay zekâ tarif önerisi',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Mevcut stoklarınıza göre oluşturuldu.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Tarifi gör →',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primaryGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecipeDetailSheet extends StatelessWidget {
+  const _RecipeDetailSheet({
+    required this.title,
+    required this.description,
+    required this.matchedIngredients,
+    required this.missingIngredients,
+    required this.instructions,
+  });
+
+  final String title;
+  final String description;
+  final List<String> matchedIngredients;
+  final List<String> missingIngredients;
+  final dynamic instructions;
+
+  @override
+  Widget build(BuildContext context) {
+    final instructionList = instructions is List
+        ? instructions
+              .map((item) => item.toString())
+              .toList()
+        : <String>[];
+
+    return SafeArea(
+      child: Container(
+        constraints: const BoxConstraints(
+          maxHeight: 650,
+        ),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF8F6ED),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(28),
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+              const Text(
+                'Stoktaki malzemeler',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (matchedIngredients.isEmpty)
+                const Text(
+                  'Eşleşen malzeme bulunamadı.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              else
+                ...matchedIngredients.map(
+                  (ingredient) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: AppColors.primaryGreen,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(ingredient),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (missingIngredients.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Eksik malzemeler',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...missingIngredients.map(
+                  (ingredient) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.remove_circle_outline,
+                          size: 18,
+                          color: AppColors.alertRed,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(ingredient),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              if (instructionList.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                const Text(
+                  'Hazırlanışı',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...instructionList.asMap().entries.map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${entry.key + 1}.',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(entry.value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiRecipeDetailSheet extends StatelessWidget {
+  const _AiRecipeDetailSheet({
+    required this.recipe,
+  });
+
+  final String recipe;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Container(
+        constraints: const BoxConstraints(
+          maxHeight: 650,
+        ),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF8F6ED),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(28),
+          ),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            28,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Yapay zekâ tarif önerisi',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen.withValues(
+                    alpha: 0.08,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.auto_awesome,
+                      color: AppColors.primaryGreen,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                                            child: Text(
+                        'Bu tarif mevcut stoklarınıza göre yapay zekâ tarafından '
+                        'oluşturuldu. Hatalı olabilir ve ürünün güvenli olduğunu '
+                        'garanti etmez. Tüketmeden önce ürünleri kendiniz kontrol edin.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 18),
+              SelectableText(
+                recipe,
+                style: const TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
