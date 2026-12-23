@@ -5,6 +5,8 @@ import '../../core/utils/auth_error_messages.dart';
 import '../../core/widgets/widgets.dart';
 import '../../services/waste_report_service.dart';
 
+const _linen = Color(0xFFEFE4D2);
+
 class WasteReportScreen extends StatefulWidget {
   const WasteReportScreen({super.key, required this.workspaceId});
 
@@ -115,6 +117,27 @@ class _WasteReportScreenState extends State<WasteReportScreen> {
 
   String _money(double v) => '${v.toStringAsFixed(2).replaceAll('.', ',')} ₺';
 
+  Widget _softEdge(Widget child, {required double radius}) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x174D361F),
+            blurRadius: 18,
+            offset: Offset(0, 7),
+          ),
+          BoxShadow(
+            color: Color(0x0D4D361F),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
   Widget _productRow(Map<String, dynamic> row) {
     final cost = (row['wasteCost'] as num).toDouble();
     final qty = (row['wasteQuantity'] as num).toDouble();
@@ -169,48 +192,58 @@ class _WasteReportScreenState extends State<WasteReportScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Card(
-          color: totalCost > 0 ? AppColors.peach : AppColors.white,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Tahmini maddi kayıp',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _money(totalCost),
-                  style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
-                    color: totalCost > 0
-                        ? AppColors.alertRed
-                        : AppColors.textPrimary,
+        _softEdge(
+          Card(
+            elevation: 0,
+            color: totalCost > 0 ? AppColors.peach : AppColors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Tahmini maddi kayıp',
+                    style: TextStyle(fontSize: 13),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    _money(totalCost),
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: totalCost > 0
+                          ? AppColors.alertRed
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+          radius: 16,
         ),
         const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
-              child: SummaryCard(
-                icon: Icons.receipt_long_outlined,
-                label: 'İsraf kaydı',
-                value: '$recordCount',
+              child: _softEdge(
+                SummaryCard(
+                  icon: Icons.receipt_long_outlined,
+                  label: 'İsraf kaydı',
+                  value: '$recordCount',
+                ),
+                radius: 16,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: SummaryCard(
-                icon: Icons.inventory_2_outlined,
-                label: 'Ürün çeşidi',
-                value: '$productCount',
+              child: _softEdge(
+                SummaryCard(
+                  icon: Icons.inventory_2_outlined,
+                  label: 'Ürün çeşidi',
+                  value: '$productCount',
+                ),
+                radius: 16,
               ),
             ),
           ],
@@ -238,34 +271,42 @@ class _WasteReportScreenState extends State<WasteReportScreen> {
           const SizedBox(height: 20),
           const SectionHeader(title: 'En çok kayba neden olan ürün'),
           const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const Icon(
-                Icons.trending_up,
-                color: AppColors.alertRed,
-              ),
-              title: Text(
-                top['productName'] as String,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text(
-                '${_num((top['wasteQuantity'] as num).toDouble())} ${top['unit']}',
-              ),
-              trailing: Text(
-                _money((top['wasteCost'] as num).toDouble()),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
+          _softEdge(
+            Card(
+              elevation: 0,
+              child: ListTile(
+                leading: const Icon(
+                  Icons.trending_up,
                   color: AppColors.alertRed,
+                ),
+                title: Text(
+                  top['productName'] as String,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  '${_num((top['wasteQuantity'] as num).toDouble())} ${top['unit']}',
+                ),
+                trailing: Text(
+                  _money((top['wasteCost'] as num).toDouble()),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.alertRed,
+                  ),
                 ),
               ),
             ),
+            radius: 16,
           ),
         ],
         const SizedBox(height: 20),
         const SectionHeader(title: 'Ürün bazında israf'),
         const SizedBox(height: 8),
-        Card(
-          child: Column(children: [for (final row in rows) _productRow(row)]),
+        _softEdge(
+          Card(
+            elevation: 0,
+            child: Column(children: [for (final row in rows) _productRow(row)]),
+          ),
+          radius: 16,
         ),
         if (totalCost == 0) ...[
           const SizedBox(height: 12),
@@ -293,7 +334,14 @@ class _WasteReportScreenState extends State<WasteReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('İsraf raporu')),
+      backgroundColor: _linen,
+      appBar: AppBar(
+        backgroundColor: _linen,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: const Text('İsraf raporu'),
+      ),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: ListView(
@@ -306,14 +354,20 @@ class _WasteReportScreenState extends State<WasteReportScreen> {
               onSelected: _selectPreset,
             ),
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _pickRange,
-              icon: const Icon(Icons.date_range_outlined),
-              label: Text(
-                _custom == null
-                    ? 'Tarih aralığı seç'
-                    : '${_date(_custom!.start)} – ${_date(_custom!.end)}',
+            _softEdge(
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFAFFFDFB),
+                ),
+                onPressed: _pickRange,
+                icon: const Icon(Icons.date_range_outlined),
+                label: Text(
+                  _custom == null
+                      ? 'Tarih aralığı seç'
+                      : '${_date(_custom!.start)} – ${_date(_custom!.end)}',
+                ),
               ),
+              radius: 24,
             ),
             const SizedBox(height: 16),
             FutureBuilder<Map<String, dynamic>>(

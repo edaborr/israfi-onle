@@ -1,3 +1,5 @@
+import 'dart:ui' as ui show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +12,10 @@ import '../../models/product_model.dart';
 import '../../services/lot_service.dart';
 import '../../services/product_service.dart';
 import 'product_detail_sheet.dart';
+
+const _linen = Color(0xFFEFE4D2);
+const _forest = Color(0xFF183E2D);
+const _softShadow = Color(0x624D361F);
 
 class _StockEntry {
   const _StockEntry({
@@ -182,6 +188,7 @@ class _StockScreenState extends State<StockScreen> {
 
     if (workspace == null) {
       return const Scaffold(
+        backgroundColor: _linen,
         body: EmptyState(
           icon: Icons.folder_open_outlined,
           title: 'Çalışma alanı seçilmedi',
@@ -192,16 +199,52 @@ class _StockScreenState extends State<StockScreen> {
     _ensureFuture(workspace.id);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Stoklarım')),
+      backgroundColor: _linen,
+      appBar: AppBar(
+        backgroundColor: _linen,
+        foregroundColor: _forest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        toolbarHeight: 64,
+        title: const Text(
+          'Stoklarım',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+        ),
+        flexibleSpace: SafeArea(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 18),
+              child: Image.asset(
+                'assets/images/olive_branch.png',
+                width: 62,
+                height: 62,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                opacity: const AlwaysStoppedAnimation<double>(0.86),
+              ),
+            ),
+          ),
+        ),
+      ),
       floatingActionButton: !session.canManageProducts
           ? null
           : FloatingActionButton.extended(
-        onPressed: () => _openAddProductSheet(workspace.id),
-        backgroundColor: AppColors.primaryGreen,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Ürün ekle'),
-      ),
+              onPressed: () => _openAddProductSheet(workspace.id),
+              backgroundColor: AppColors.primaryGreen,
+              foregroundColor: Colors.white,
+              elevation: 6,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              icon: const Icon(Icons.add),
+              label: const Text(
+                'Ürün ekle',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
       body: FutureBuilder<List<_StockEntry>>(
         future: _stockFuture,
         builder: (context, snapshot) {
@@ -235,29 +278,52 @@ class _StockScreenState extends State<StockScreen> {
           return RefreshIndicator(
             onRefresh: () => _refresh(workspace.id),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
               children: [
-                TextField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  decoration: InputDecoration(
-                    hintText: 'Ürün ara...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searchQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x184C3219),
+                        offset: Offset(0, 3),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _searchQuery = value),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Colors.white,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide: const BorderSide(color: Color(0xFFE6DAC9)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide: const BorderSide(color: _forest, width: 1.5),
+                      ),
+                      hintText: 'Ürün ara...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            ),
+                    ),
                   ),
                 ),
                 if (categories.length > 1) ...[
                   const SizedBox(height: 12),
                   SizedBox(
-                    height: 38,
+                    height: 46,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: categories.length,
@@ -276,7 +342,14 @@ class _StockScreenState extends State<StockScreen> {
                           ),
                           selected: selected,
                           selectedColor: AppColors.primaryGreen,
-                          checkmarkColor: Colors.white,
+                          showCheckmark: false,
+                          backgroundColor: Colors.white,
+                          surfaceTintColor: Colors.transparent,
+                          shape: const StadiumBorder(),
+                          side: BorderSide.none,
+                          elevation: 2,
+                          shadowColor: _softShadow,
+                          selectedShadowColor: _softShadow,
                           onSelected: (_) =>
                               setState(() => _selectedCategory = cat),
                         );
@@ -316,7 +389,7 @@ class _StockScreenState extends State<StockScreen> {
                   )
                 else ...[
                   for (final entry in filtered) ...[
-                    ProductTile(
+                    _StockTile(
                       name: entry.product.name,
                       quantityText: _formatQuantity(
                         entry.totalQuantity,
@@ -335,7 +408,7 @@ class _StockScreenState extends State<StockScreen> {
                           workspaceId: workspace.id,
                           product: entry.product,
                           lots: entry.lots,
-                                                    canManage:
+                          canManage:
                               context.read<SessionController>().canManageProducts,
                           lotService: _lotService,
                         );
@@ -530,4 +603,179 @@ class _AddProductSheetState extends State<_AddProductSheet> {
       ),
     );
   }
+}
+
+/// Görünüm yalnızca Stoklarım listesine uygulanır.
+class _StockTile extends StatelessWidget {
+  const _StockTile({
+    required this.name,
+    required this.quantityText,
+    required this.dateText,
+    required this.statusColor,
+    required this.imageUrl,
+    required this.onTap,
+  });
+
+  final String name;
+  final String quantityText;
+  final String? dateText;
+  final Color? statusColor;
+  final String? imageUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1D3026),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          quantityText,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+      ],
+    );
+    final status = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (dateText != null) ...[
+          Icon(Icons.circle, size: 8, color: statusColor ?? AppColors.textSecondary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(dateText!, style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+      ],
+    );
+
+    return Card(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: _softShadow,
+      elevation: 5,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              _SoftPhoto(child: ProductVisual(name: name, imageUrl: imageUrl)),
+              const SizedBox(width: 11),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, bounds) {
+                    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+                    if (bounds.maxWidth < 188 * scale) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          details,
+                          const SizedBox(height: 4),
+                          status,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: details),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 102 * scale),
+                          child: status,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(width: 3),
+              const Icon(Icons.chevron_right, size: 20, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Yalnızca fotoğrafın kenarları yumuşar, ortası net kalır.
+class _SoftPhoto extends StatelessWidget {
+  const _SoftPhoto({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(11),
+      child: Stack(
+        children: [
+          child,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ClipPath(
+                clipper: const _PhotoRim(),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 1.7, sigmaY: 1.7),
+                  child: const ColoredBox(color: Color(0x16FFFFFF)),
+                ),
+              ),
+            ),
+          ),
+          for (final axis in [Alignment.centerLeft, Alignment.topCenter])
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: axis,
+                      end: -axis,
+                      colors: const [
+                        Color(0xC0FFFFFF),
+                        Color(0x00FFFFFF),
+                        Color(0x00FFFFFF),
+                        Color(0xC0FFFFFF),
+                      ],
+                      stops: const [0, 0.10, 0.90, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoRim extends CustomClipper<Path> {
+  const _PhotoRim();
+
+  @override
+  Path getClip(Size size) {
+    final bounds = Offset.zero & size;
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(bounds)
+      ..addRRect(
+        RRect.fromRectAndRadius(bounds.deflate(4), const Radius.circular(7)),
+      );
+  }
+
+  @override
+  bool shouldReclip(_PhotoRim oldClipper) => false;
 }

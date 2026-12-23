@@ -15,6 +15,36 @@ import '../session/workspace_sheet.dart';
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  static const _linen = Color(0xFFEFE4D2);
+  static const _shadows = [
+    BoxShadow(
+      color: Color(0x174D361F),
+      blurRadius: 18,
+      offset: Offset(0, 7),
+    ),
+    BoxShadow(
+      color: Color(0x0D4D361F),
+      blurRadius: 4,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  Widget _profileCard({required Widget child}) {
+    const radius = BorderRadius.all(Radius.circular(20));
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        borderRadius: radius,
+        boxShadow: _shadows,
+      ),
+      child: Material(
+        color: const Color(0xFFFFFDFC),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    );
+  }
+
   void _message(BuildContext context, String text) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
@@ -79,11 +109,20 @@ class ProfileScreen extends StatelessWidget {
     final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      backgroundColor: _linen,
+      appBar: AppBar(
+        backgroundColor: _linen,
+        foregroundColor: const Color(0xFF183E2D),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        title: const Text('Profil'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Card(
+          _profileCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -133,8 +172,7 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           if (workspace != null)
-            Card(
-              clipBehavior: Clip.antiAlias,
+            _profileCard(
               child: InkWell(
                 onTap: () => showWorkspaceSheet(context),
                 child: Padding(
@@ -184,7 +222,7 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 14),
-          Card(
+          _profileCard(
             child: ListTile(
               leading: const Icon(Icons.badge_outlined),
               title: const Text('Kullanıcı kimliği'),
@@ -207,9 +245,9 @@ class ProfileScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
-                    if (workspace != null && session.canManageProducts) ...[
+          if (workspace != null && session.canManageProducts) ...[
             const SizedBox(height: 14),
-            Card(
+            _profileCard(
               child: ListTile(
                 leading: const Icon(Icons.bar_chart_outlined),
                 title: const Text('İsraf raporu'),
@@ -224,11 +262,11 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
           ],
-                    if (workspace != null &&
+          if (workspace != null &&
               session.isBusiness &&
               session.canManageProducts) ...[
             const SizedBox(height: 14),
-            Card(
+            _profileCard(
               child: ListTile(
                 leading: const Icon(Icons.groups_outlined),
                 title: const Text('Personel yönetimi'),
@@ -246,10 +284,25 @@ class ProfileScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => _logout(context),
-            icon: const Icon(Icons.logout),
-            label: const Text('Çıkış yap'),
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              boxShadow: _shadows,
+            ),
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryGreen,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 52),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              onPressed: () => _logout(context),
+              icon: const Icon(Icons.logout),
+              label: const Text('Çıkış yap'),
+            ),
           ),
         ],
       ),

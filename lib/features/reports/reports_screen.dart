@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +15,13 @@ import '../../services/movement_service.dart';
 import '../../services/product_service.dart';
 import '../../services/waste_report_service.dart';
 import 'waste_report_screen.dart';
+
+const _linen = Color(0xFFEFE4D2);
+const _forest = Color(0xFF183E2D);
+const _colors = [
+  Color(0xFFD44C31), Color(0xFFE79B17), Color(0xFF37745B),
+  Color(0xFF54739C), Color(0xFF926092), Color(0xFF85847A),
+];
 
 typedef _Data = ({
   List<ProductModel> products,
@@ -100,7 +109,36 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Raporlar')),
+      backgroundColor: _linen,
+      appBar: AppBar(
+        backgroundColor: _linen,
+        foregroundColor: _forest,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
+        toolbarHeight: 64,
+        title: const Text(
+          'Raporlar',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800),
+        ),
+        flexibleSpace: SafeArea(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 18),
+              child: Image.asset(
+                'assets/images/olive_branch.png',
+                width: 62,
+                height: 62,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                opacity: const AlwaysStoppedAnimation<double>(0.86),
+              ),
+            ),
+          ),
+        ),
+      ),
       body: FutureBuilder<_Data>(
         future: _future,
         builder: (context, snapshot) {
@@ -176,33 +214,35 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ];
     final maxValue = values.fold<double>(0, (a, b) => a > b ? a : b);
 
-    final top = (current['productReports'] as List)
+    final losses = (current['productReports'] as List)
         .cast<Map<String, dynamic>>()
         .where((r) => (r['wasteCost'] as double) > 0)
-        .take(5)
         .toList();
 
     return [
-      Row(
-        children: [
-          Expanded(
-            child: _metric(
-              'İsraf tutarı',
-              _money(total),
-              change,
-              AppColors.alertRed,
+      IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _metric(
+                'İsraf tutarı',
+                _money(total),
+                change,
+                AppColors.alertRed,
+              ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _metric(
-              'Risk altındaki stok',
-              _money(_atRisk(data, now)),
-              '3 gün içinde tarihi dolacak',
-              AppColors.statusOrange,
+            const SizedBox(width: 10),
+            Expanded(
+              child: _metric(
+                'Risk altındaki stok',
+                _money(_atRisk(data, now)),
+                '3 gün içinde tarihi dolacak',
+                AppColors.statusOrange,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       const SizedBox(height: 20),
       const SectionHeader(title: 'İsraf tutarının seyri'),
@@ -212,23 +252,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ? const Text('Bu dönemde maliyetli israf kaydı yok.')
             : _barChart(buckets, values, maxValue),
       ),
-      if (top.isNotEmpty) ...[
+      if (losses.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionHeader(title: 'En çok kayıp veren ürünler'),
+        const SectionHeader(title: 'Ürünlere göre kayıp'),
         const SizedBox(height: 8),
-        _panel(
-          Column(
-            children: [
-              for (final row in top)
-                _productBar(
-                  row['productName'] as String,
-                  _money(row['wasteCost'] as double),
-                  (row['wasteCost'] as double) /
-                      (top.first['wasteCost'] as double),
-                ),
-            ],
-          ),
-        ),
+        _panel(_distribution(losses, total)),
       ],
       const SizedBox(height: 20),
       const SectionHeader(title: 'Tüketim ve israf oranı'),
@@ -294,9 +322,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
     }
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
+    return _panel(
+      SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
           columnSpacing: 20,
@@ -310,114 +337,194 @@ class _ReportsScreenState extends State<ReportsScreen> {
           rows: rows,
         ),
       ),
+      inset: 0,
     );
   }
 
-  Widget _panel(Widget child) => Card(
-    child: Padding(padding: const EdgeInsets.all(16), child: child),
+  Widget _panel(Widget child, {double inset = 15}) => Container(
+    padding: EdgeInsets.all(inset),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: const Color(0xFAFFFDFB),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: Colors.white),
+      boxShadow: const [
+        BoxShadow(color: Color(0x174D361F), blurRadius: 18, offset: Offset(0, 7)),
+        BoxShadow(color: Color(0x0D4D361F), blurRadius: 4, offset: Offset(0, 2)),
+      ],
+    ),
+    child: child,
   );
 
   Widget _metric(String label, String value, String note, Color color) {
     return _panel(
-      SizedBox(
-        height: 92,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(fontSize: 12)),
-            FittedBox(
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: color,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Expanded(
-              child: Text(
-                note,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(
+            fontWeight: FontWeight.w700, color: _forest, fontSize: 14,
+          )),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: TextStyle(
+              color: color, fontSize: 25, fontWeight: FontWeight.w800,
+            )),
+          ),
+          const SizedBox(height: 5),
+          Text(note, style: const TextStyle(
+            color: AppColors.textSecondary, fontSize: 12, height: 1.35,
+          )),
+        ],
       ),
+      inset: 12,
     );
   }
 
   Widget _barChart(List<DateTime> dates, List<double> values, double max) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Column(
       children: [
-        for (var i = 0; i < values.length; i++)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+        SizedBox(
+          height: 150,
+          child: Stack(
+            children: [
+              for (var i = 0; i <= 4; i++)
+                Positioned(
+                  left: 0, right: 0, bottom: 2 + i * 30.0,
+                  child: Row(
+                    children: [
+                      for (var j = 0; j < 30; j++)
+                        Expanded(child: Container(
+                          height: 1,
+                          margin: EdgeInsets.only(right: i == 0 ? 0 : 3),
+                          color: const Color(0xFFDCE3D8),
+                        )),
+                    ],
+                  ),
+                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  FittedBox(
-                    child: Text(
-                      values[i] == 0 ? '' : '${values[i].round()} ₺',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Container(
-                    height: values[i] == 0 ? 2 : 4 + 110 * values[i] / max,
-                    decoration: BoxDecoration(
-                      color: values[i] == 0
-                          ? AppColors.border
-                          : AppColors.primaryGreen,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  FittedBox(
-                    child: Text(
-                      '${dates[i].day}.${dates[i].month}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+                  for (var i = 0; i < values.length; i++)
+                    Expanded(
+                      child: Tooltip(
+                        message: _money(values[i]),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            if (values[i] > 0) ...[
+                              SizedBox(
+                                height: 18,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(_money(values[i]), style: const TextStyle(
+                                    color: _forest, fontSize: 11, fontWeight: FontWeight.w700,
+                                  )),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              FractionallySizedBox(
+                                widthFactor: 0.64,
+                                child: Container(
+                                  height: math.max(2.0, 120 * values[i] / max),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [Color(0xFF498361), _forest],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                            ] else
+                              const CircleAvatar(radius: 2.5, backgroundColor: _forest),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
-            ),
+            ],
           ),
+        ),
+        const SizedBox(height: 6),
+        Row(children: [
+          for (final date in dates)
+            Expanded(child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${date.day}.${date.month}', style: const TextStyle(
+                color: AppColors.textSecondary, fontSize: 12,
+              )),
+            )),
+        ]),
       ],
     );
   }
 
-  Widget _productBar(String name, String value, double ratio) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+  Widget _distribution(List<Map<String, dynamic>> losses, double total) {
+    // İlk beş ürün dışındaki kayıplar da toplamın içinde kalır.
+    final parts = [
+      for (final row in losses.take(5))
+        (name: row['productName'] as String, cost: row['wasteCost'] as double),
+      if (losses.length > 5)
+        (name: 'Diğer ürünler', cost: losses.skip(5).fold<double>(
+          0, (sum, row) => sum + (row['wasteCost'] as double),
+        )),
+    ];
+    final shares = [for (final part in parts) part.cost / total];
+    final legend = Column(
+      children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          if (i > 0) const Divider(height: 19, color: Color(0xFFEDE8DF)),
           Row(
             children: [
-              Expanded(child: Text(name)),
-              Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+              CircleAvatar(radius: 5, backgroundColor: _colors[i]),
+              const SizedBox(width: 7),
+              Expanded(child: Text(parts[i].name, style: const TextStyle(
+                fontWeight: FontWeight.w700, color: _forest,
+              ))),
+              const SizedBox(width: 4),
+              Text('%${_num(100 * shares[i])}', style: const TextStyle(
+                fontSize: 12, color: AppColors.textSecondary,
+              )),
             ],
           ),
-          const SizedBox(height: 4),
-          LinearProgressIndicator(
-            value: ratio.clamp(0.0, 1.0),
-            minHeight: 8,
-            color: AppColors.alertRed,
-            backgroundColor: AppColors.border,
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(_money(parts[i].cost), style: const TextStyle(
+              color: _forest, fontWeight: FontWeight.w700,
+            )),
           ),
         ],
-      ),
+      ],
     );
+    return LayoutBuilder(builder: (context, constraints) {
+      final stack = constraints.maxWidth < 280 ||
+          MediaQuery.textScalerOf(context).scale(14) > 17;
+      final size = stack ? 140.0 : math.min(156.0, constraints.maxWidth * 0.41);
+      final ring = SizedBox.square(
+        dimension: size,
+        child: CustomPaint(
+          painter: _LossRing(shares),
+          child: Padding(
+            padding: EdgeInsets.all(size * 0.21),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Toplam', style: TextStyle(color: _forest, fontSize: 12)),
+                Text(_money(total), style: const TextStyle(
+                  color: _forest, fontSize: 16, fontWeight: FontWeight.w800,
+                )),
+              ]),
+            ),
+          ),
+        ),
+      );
+      if (stack) return Column(children: [ring, const SizedBox(height: 16), legend]);
+      return Row(children: [ring, const SizedBox(width: 18), Expanded(child: legend)]);
+    });
   }
 
   Widget _ratios(_Data data, DateTime start, DateTime end) {
@@ -447,13 +554,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(product.name),
+              Text(product.name, style: const TextStyle(
+                color: _forest, fontWeight: FontWeight.w700,
+              )),
               const SizedBox(height: 4),
               LinearProgressIndicator(
                 value: used / (used + wasted),
+                borderRadius: BorderRadius.circular(8),
                 minHeight: 8,
                 color: AppColors.statusGreen,
-                backgroundColor: AppColors.alertRed,
+                backgroundColor: _colors.first,
               ),
               const SizedBox(height: 4),
               Text(
@@ -478,4 +588,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
       children: rows,
     );
   }
+}
+
+class _LossRing extends CustomPainter {
+  const _LossRing(this.shares);
+
+  final List<double> shares;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.shortestSide * 0.15;
+    final bounds = (Offset.zero & size).deflate(stroke / 2);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+    var start = -math.pi / 2;
+    for (var i = 0; i < shares.length; i++) {
+      final sweep = shares[i] * 2 * math.pi;
+      paint.color = _colors[i];
+      canvas.drawArc(bounds, start, sweep, false, paint);
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LossRing oldDelegate) => oldDelegate.shares != shares;
 }
