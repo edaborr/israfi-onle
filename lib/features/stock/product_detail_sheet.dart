@@ -6,6 +6,7 @@ import '../../core/widgets/widgets.dart';
 import '../../models/lot_model.dart';
 import '../../models/product_model.dart';
 import '../../services/lot_service.dart';
+import '../../services/product_service.dart';
 import 'stock_movement_sheet.dart';
 
 Future<bool?> showProductDetailSheet({
@@ -15,6 +16,7 @@ Future<bool?> showProductDetailSheet({
   required List<LotModel> lots,
   required LotService lotService,
   required bool canManage,
+  VoidCallback? onArchived,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -25,6 +27,7 @@ Future<bool?> showProductDetailSheet({
       initialLots: lots,
       lotService: lotService,
       canManage: canManage,
+      onArchived: onArchived,
     ),
   );
 }
@@ -36,6 +39,7 @@ class _ProductDetailSheet extends StatefulWidget {
     required this.initialLots,
     required this.lotService,
     required this.canManage,
+    this.onArchived,
   });
 
   final String workspaceId;
@@ -45,6 +49,9 @@ class _ProductDetailSheet extends StatefulWidget {
 
   /// Sahip veya yönetici ise true. Parti ekleme ve silme yalnızca bu rollerde.
   final bool canManage;
+
+  /// Ürün listeden kaldırılınca çağrılır.
+  final VoidCallback? onArchived;
 
   @override
   State<_ProductDetailSheet> createState() => _ProductDetailSheetState();
@@ -234,6 +241,51 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     );
 
     if (ok == true) await _deleteLot(lot);
+  }
+
+  Future<void> _confirmArchive() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Listeden kaldırılsın mı?'),
+        content: Text(
+          '${widget.product.name} stok listesinden kaldırılır. '
+          'Geçmiş kayıtlar ve israf raporu korunur.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Kaldır'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ProductService().setArchived(
+        widget.workspaceId,
+        widget.product.id,
+        true,
+      );
+      widget.onArchived?.call();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = authErrorMessage(e);
+        });
+      }
+    }
   }
 
   Widget _lotTile(LotModel lot) {
@@ -467,6 +519,18 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                     ),
                   ),
                 ),
+              if (widget.canManage &&
+                  _lots.every((lot) => lot.quantity <= 0)) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: _saving ? null : _confirmArchive,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.alertRed,
+                  ),
+                  icon: const Icon(Icons.remove_circle_outline),
+                  label: const Text('Listeden kaldır'),
+                ),
+              ],
             ],
           ),
         ),

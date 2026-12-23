@@ -62,7 +62,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       _shoppingListService.getItems(workspaceId),
     ]);
 
-    final products = results[0] as List<ProductModel>;
+    final products = (results[0] as List<ProductModel>)
+        .where((product) => !product.archived)
+        .toList();
     final lots = results[1] as List<LotModel>;
     final movements = results[2] as List<MovementModel>;
     final shoppingItems = results[3] as List<ShoppingItemModel>;

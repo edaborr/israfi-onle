@@ -37,6 +37,20 @@ class ProductService {
         .update(product.toMap());
   }
 
+  // Ürünü listeden kaldırır (archived: true) veya geri getirir.
+  Future<void> setArchived(
+    String workspaceId,
+    String productId,
+    bool archived,
+  ) async {
+    await _db
+        .collection('workspaces')
+        .doc(workspaceId)
+        .collection('products')
+        .doc(productId)
+        .update({'archived': archived});
+  }
+
   // Ürünü siler.
   Future<void> deleteProduct(String workspaceId, String productId) async {
     await _db

@@ -60,7 +60,9 @@ class _StockScreenState extends State<StockScreen> {
       _lotService.getLots(workspaceId),
     ]);
 
-    final products = results[0] as List<ProductModel>;
+    final products = (results[0] as List<ProductModel>)
+        .where((product) => !product.archived)
+        .toList();
     final lots = results[1] as List<LotModel>;
 
     final lotsByProduct = <String, List<LotModel>>{};
@@ -173,6 +175,29 @@ class _StockScreenState extends State<StockScreen> {
       );
       await _refresh(workspaceId);
     }
+  }
+
+  void _showArchivedMessage(String workspaceId, ProductModel product) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('${product.name} listeden kaldırıldı.'),
+        showCloseIcon: true,
+        action: SnackBarAction(
+          label: 'Geri al',
+          onPressed: () async {
+            try {
+              await _productService.setArchived(workspaceId, product.id, false);
+              if (mounted) await _refresh(workspaceId);
+            } catch (e) {
+              messenger.showSnackBar(
+                SnackBar(content: Text(authErrorMessage(e))),
+              );
+            }
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -330,6 +355,7 @@ class _StockScreenState extends State<StockScreen> {
                           : _statusColor(entry),
                       imageUrl: entry.product.photoUrl,
                       onTap: () async {
+                        var archived = false;
                         final changed = await showProductDetailSheet(
                           context: context,
                           workspaceId: workspace.id,
@@ -338,9 +364,13 @@ class _StockScreenState extends State<StockScreen> {
                                                     canManage:
                               context.read<SessionController>().canManageProducts,
                           lotService: _lotService,
+                          onArchived: () => archived = true,
                         );
                         if (changed == true && mounted) {
                           await _refresh(workspace.id);
+                        }
+                        if (archived && mounted) {
+                          _showArchivedMessage(workspace.id, entry.product);
                         }
                       },
                     ),

@@ -53,7 +53,10 @@ class NotificationService {
 
     final products = await ProductService().getProducts(workspaceId);
     final lots = await LotService().getLots(workspaceId);
-    final names = {for (final p in products) p.id: p.name};
+    final names = {
+      for (final p in products)
+        if (!p.archived) p.id: p.name,
+    };
 
     // Eski planları temizle, güncel stoğa göre yeniden kur.
     await _plugin.cancelAll();

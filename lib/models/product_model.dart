@@ -8,6 +8,9 @@ class ProductModel {
   final String category;
   final String photoUrl;
 
+  /// Listeden kaldırılan ürün. Geçmiş kayıtlar ve raporlar için silinmez.
+  final bool archived;
+
   ProductModel({
     required this.id,
     required this.name,
@@ -17,6 +20,7 @@ class ProductModel {
     required this.unitCost,
     required this.category,
     required this.photoUrl,
+    this.archived = false,
   });
 
   // Ürün bilgilerini Firestore'a uygun hale getirir.
@@ -43,6 +47,7 @@ class ProductModel {
       unitCost: (map['unitCost'] as num).toDouble(),
       category: map['category'] as String,
       photoUrl: map['photoUrl'] as String,
+      archived: map['archived'] == true,
     );
   }
 }
