@@ -897,14 +897,43 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 }
 
-/// Tarif adındaki yemeğe veya ana malzemeye uygun fotoğraf.
+/// Tarif adına uyan yemek fotoğrafı; yoksa ana malzemenin fotoğrafı.
 String _recipeImage(String title) {
-  final t = title.replaceAll('İ', 'i').toLowerCase();
-  if (t.contains('omlet') || t.contains('menemen')) return 'egg';
-  if (t.contains('salata')) return 'lettuce';
-  if (t.contains('çorba')) return 'lentil';
+  final t = title.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+  const dishes = {
+    'meyve salata': 'd_fruit',
+    'salata': 'd_salad',
+    'mercimek çorba': 'd_lentil',
+    'çorba': 'd_soup',
+    'menemen': 'd_menemen',
+    'omlet': 'd_omelet',
+    'tost': 'd_toast',
+    'sandviç': 'd_toast',
+    'börek': 'd_borek',
+    'böreğ': 'd_borek',
+    'krep': 'd_crepe',
+    'pankek': 'd_crepe',
+    'sütlaç': 'd_sutlac',
+    'muhallebi': 'd_sutlac',
+    'makarna': 'd_pasta',
+    'spagetti': 'd_pasta',
+    'bulgur': 'd_bulgur',
+    'pilav': 'd_rice',
+    'köfte': 'd_kofte',
+    'tavuk': 'd_chicken',
+    'balık': 'd_fish',
+    'yulaf': 'd_oat',
+    'sebze': 'd_veg',
+    'güveç': 'd_veg',
+    'türlü': 'd_veg',
+    'yemeğ': 'd_veg',
+    'sote': 'd_veg',
+  };
+  for (final dish in dishes.entries) {
+    if (t.contains(dish.key)) return dish.value;
+  }
   final key = productImageKey(title);
-  return key.isEmpty ? 'tomato' : key;
+  return key.isEmpty ? 'd_veg' : key;
 }
 
 /// Bu ayki israfı geçen ayın aynı günleriyle karşılaştırır.
@@ -1088,27 +1117,27 @@ class _AiRecipeCard extends StatelessWidget {
                 height: 86,
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Yapay zekâ tarif önerisi',
-                      style: TextStyle(
+                      recipeText.trim().split('\n').first,
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Mevcut stoklarınıza göre oluşturuldu.',
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Yapay zekâ önerisi, stoklarınıza göre.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Tarifi gör →',
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Tarifi Gör  ›',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -1185,6 +1214,13 @@ class _RecipeDetailSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              ProductVisual(
+                name: '',
+                imageKey: _recipeImage(title),
+                width: double.infinity,
+                height: 300,
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
@@ -1355,6 +1391,13 @@ class _AiRecipeDetailSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              ProductVisual(
+                name: '',
+                imageKey: _recipeImage(recipe.trim().split('\n').first),
+                width: double.infinity,
+                height: 300,
+              ),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   const Expanded(
