@@ -5,6 +5,7 @@ import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/auth_error_messages.dart';
 import '../../core/widgets/widgets.dart';
+import '../../services/waste_report_service.dart';
 import '../../models/lot_model.dart';
 import '../../models/movement_model.dart';
 import '../../models/product_model.dart';
@@ -503,6 +504,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         if (aiRecipe != null) ...[
           if (savedRecipes.isNotEmpty) const SizedBox(height: 10),
           _AiRecipeCard(
+            recipeText: aiRecipe,
             onTap: () => _showAiRecipeDetails(aiRecipe),
           ),
         ],
@@ -521,41 +523,91 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     );
   }
 
-  Widget _buildHeroCard(Map<String, dynamic> row) {
+  Widget _buildHeroCard(List<Map<String, dynamic>> rows) {
+    final row = rows.first;
     final name = row['productName'] as String? ?? '';
+    final now = DateTime.now();
+    final date = DateTime(
+      now.year,
+      now.month,
+      now.day + (row['daysRemaining'] as int),
+    );
+    final dateText =
+        '${date.day.toString().padLeft(2, '0')}.'
+        '${date.month.toString().padLeft(2, '0')}.${date.year}';
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.peach,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ProductVisual(name: name, width: 84, height: 96),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Önce bunu tüket',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.alertRed,
-                  ),
+          const Row(
+            children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundColor: AppColors.alertRed,
+                child: Icon(Icons.priority_high, color: AppColors.white),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Önce bu partiyi tüket',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '$name · ${_daysText(row['daysRemaining'] as int)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              ProductVisual(name: name, width: 72, height: 96),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$name ürününün en yakın tarihli partisinin son günü '
+                      '$dateText.',
+                      style: const TextStyle(height: 1.4),
+                    ),
+                    if (row['hasExpiredTett'] == true)
+                      const Text(
+                        'TETT tarihi geçmiş, tüketmeden önce kontrol et.',
+                      ),
+                    TextButton(
+                      onPressed: () => _showPriorityDetails(rows),
+                      child: const Text('Detayları Gör  ›'),
+                    ),
+                  ],
                 ),
-                if (row['hasExpiredTett'] == true)
-                  const Text('TETT tarihi geçmiş, tüketmeden önce kontrol et.'),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showPriorityDetails(List<Map<String, dynamic>> rows) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              const SectionHeader(title: 'Önce tüketilecek ürünler'),
+              for (final row in rows.take(5)) _buildPriorityRow(row),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -578,7 +630,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          ProductVisual(name: name, width: 48, height: 48),
+          ProductVisual(name: name),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -601,7 +653,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 const SizedBox(height: 6),
                 LinearProgressIndicator(
                   value: (score / 100).clamp(0.0, 1.0),
-                  minHeight: 6,
+                  minHeight: 3,
                   color: color,
                   backgroundColor: AppColors.border,
                   borderRadius: BorderRadius.circular(6),
@@ -610,7 +662,16 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          StatusBadge(label: _levelText(level), urgent: level == 'high'),
+          SizedBox(
+            width: 64,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: StatusBadge(
+                label: _levelText(level),
+                urgent: level == 'high',
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -668,17 +729,6 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                   const SizedBox(height: 12),
                 ],
 
-                if (priorityRows.isNotEmpty) ...[
-                  _buildHeroCard(priorityRows.first),
-                  const SizedBox(height: 22),
-                ],
-
-                const SectionHeader(
-                  title: 'Önce tüketilecek ürünler',
-                ),
-
-                const SizedBox(height: 8),
-
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     data == null)
                   const Padding(
@@ -700,40 +750,19 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                       ),
                     ],
                   )
-                else if (priorityRows.isEmpty)
+                else if (priorityRows.isNotEmpty)
+                  _buildHeroCard(priorityRows)
+                else
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Öncelikli tüketilecek ürün bulunmuyor.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  Card(
-                    child: Column(
-                      children: [
-                        for (final row in priorityRows.take(5))
-                          _buildPriorityRow(row),
-                      ],
+                      child: Text('Öncelikli tüketilecek ürün bulunmuyor.'),
                     ),
                   ),
-
-                const SizedBox(height: 22),
-
+                const SizedBox(height: 16),
 
                _buildRecipeArea(data),
                 const SizedBox(height: 22),
-
-                if (criticalRows.isNotEmpty)
-                  _buildCriticalSection(
-                    workspace.id,
-                    criticalRows,
-                    shoppingItems,
-                  ),
 
                 const SectionHeader(
                   title: 'Alışveriş listesi',
@@ -847,11 +876,102 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                         ],
                       ),
                     ),
+                const SizedBox(height: 22),
+                if (criticalRows.isNotEmpty)
+                  _buildCriticalSection(
+                    workspace.id,
+                    criticalRows,
+                    shoppingItems,
+                  ),
+                if (session.canManageProducts)
+                  _MonthBanner(
+                    key: ValueKey('${workspace.id}-${widget.refreshTick}'),
+                    workspaceId: workspace.id,
+                  ),
               ],
             ),
           );
         },
       ),
+    );
+  }
+}
+
+String _recipeImage(String title) {
+  final t = title.replaceAll('İ', 'i').toLowerCase();
+  if (t.contains('omlet')) return 'omelet';
+  if (t.contains('salata')) return 'salad';
+  if (t.contains('çorba')) return 'soup';
+  if (t.contains('makarna')) return 'pasta';
+  return 'dish';
+}
+
+/// Bu ayki israfı geçen ayın aynı günleriyle karşılaştırır.
+class _MonthBanner extends StatefulWidget {
+  const _MonthBanner({super.key, required this.workspaceId});
+
+  final String workspaceId;
+
+  @override
+  State<_MonthBanner> createState() => _MonthBannerState();
+}
+
+class _MonthBannerState extends State<_MonthBanner> {
+  late final Future<String> _text = _load();
+
+  Future<String> _load() async {
+    final now = DateTime.now();
+    Future<double> cost(DateTime start, DateTime end) async {
+      final report = await WasteReportService().getWasteReport(
+        workspaceId: widget.workspaceId,
+        startDate: start,
+        endDate: end,
+      );
+      return report['totalWasteCost'] as double;
+    }
+
+    final current = await cost(DateTime(now.year, now.month), now);
+    final lastDay = DateTime(now.year, now.month, 0).day;
+    final previous = await cost(
+      DateTime(now.year, now.month - 1),
+      DateTime(
+        now.year,
+        now.month - 1,
+        now.day > lastDay ? lastDay : now.day,
+        23,
+        59,
+        59,
+      ),
+    );
+
+    if (previous > 0 && current < previous) {
+      final percent = ((previous - current) / previous * 100).round();
+      return 'Bu ay %$percent daha az gıda israfı yaptınız!';
+    }
+    return 'Bu ayki israf tutarı: '
+        '${current.toStringAsFixed(2).replaceAll('.', ',')} ₺';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String>(
+      future: _text,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Card(
+            color: AppColors.lightGreen,
+            child: ListTile(
+              leading: const Icon(
+                Icons.bar_chart,
+                color: AppColors.primaryGreen,
+              ),
+              title: Text(snapshot.data!, style: const TextStyle(fontSize: 13)),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -887,17 +1007,11 @@ class _SavedRecipeCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGreen.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.restaurant_menu_outlined,
-                  color: AppColors.primaryGreen,
-                ),
+              ProductVisual(
+                name: '',
+                imageKey: _recipeImage(name),
+                width: 86,
+                height: 86,
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -948,8 +1062,11 @@ class _SavedRecipeCard extends StatelessWidget {
 
 class _AiRecipeCard extends StatelessWidget {
   const _AiRecipeCard({
+    required this.recipeText,
     required this.onTap,
   });
+
+  final String recipeText;
 
   final VoidCallback onTap;
 
@@ -963,17 +1080,11 @@ class _AiRecipeCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryGreen.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.auto_awesome,
-                  color: AppColors.primaryGreen,
-                ),
+              ProductVisual(
+                name: '',
+                imageKey: _recipeImage(recipeText.trim().split('\n').first),
+                width: 86,
+                height: 86,
               ),
               const SizedBox(width: 14),
               const Expanded(

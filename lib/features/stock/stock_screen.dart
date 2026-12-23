@@ -127,14 +127,18 @@ class _StockScreenState extends State<StockScreen> {
 
   String _formatExpiry(DateTime? expiry) {
     if (expiry == null) return 'Parti yok';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final expDay = DateTime(expiry.year, expiry.month, expiry.day);
-    final diff = expDay.difference(today).inDays;
+    return '${expiry.day.toString().padLeft(2, '0')}.'
+        '${expiry.month.toString().padLeft(2, '0')}.${expiry.year}';
+  }
 
-    if (diff < 0) return '${diff.abs()} gün geçti';
-    if (diff == 0) return 'Son gün bugün';
-    return '$diff gün kaldı';
+  /// Bugünden itibaren kalan gün; tarih yoksa null.
+  int? _daysLeft(_StockEntry entry) {
+    final exp = entry.earliestExpiry;
+    if (exp == null) return null;
+    final now = DateTime.now();
+    return DateTime.utc(exp.year, exp.month, exp.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
   }
 
   Color _statusColor(_StockEntry entry) {
@@ -204,13 +208,22 @@ class _StockScreenState extends State<StockScreen> {
           final allEntries = snapshot.data ?? const <_StockEntry>[];
           final categories = <String>{
             'Tümü',
+            'Yaklaşan',
+            'Tarihi geçti',
             for (final e in allEntries)
-              if (e.product.category.trim().isNotEmpty) e.product.category.trim(),
+              if (e.product.category.trim().isNotEmpty &&
+                  e.product.category.trim() != 'Genel')
+                e.product.category.trim(),
           }.toList();
 
           final filtered = allEntries.where((entry) {
-            final matchesCategory = _selectedCategory == 'Tümü' ||
-                entry.product.category.trim() == _selectedCategory;
+            final days = _daysLeft(entry);
+            final matchesCategory = switch (_selectedCategory) {
+              'Tümü' => true,
+              'Yaklaşan' => days != null && days >= 0 && days <= 3,
+              'Tarihi geçti' => days != null && days < 0,
+              _ => entry.product.category.trim() == _selectedCategory,
+            };
             final q = _searchQuery.trim().toLowerCase();
             final matchesQuery = q.isEmpty ||
                 entry.product.name.toLowerCase().contains(q) ||
@@ -228,7 +241,7 @@ class _StockScreenState extends State<StockScreen> {
                   controller: _searchController,
                   onChanged: (value) => setState(() => _searchQuery = value),
                   decoration: InputDecoration(
-                    hintText: 'Ürün veya kategori ara',
+                    hintText: 'Ürün ara...',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _searchQuery.isEmpty
                         ? null

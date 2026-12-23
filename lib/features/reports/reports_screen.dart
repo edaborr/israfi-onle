@@ -234,6 +234,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
       const SectionHeader(title: 'Tüketim ve israf oranı'),
       const SizedBox(height: 8),
       _panel(_ratios(data, start, end)),
+      const SizedBox(height: 20),
+      const SectionHeader(title: 'Ürün tablosu'),
+      const SizedBox(height: 8),
+      _table(data, start, end, current),
       const SizedBox(height: 16),
       OutlinedButton(
         onPressed: () => Navigator.of(context).push(
@@ -244,6 +248,69 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: const Text('Ayrıntılı israf raporu'),
       ),
     ];
+  }
+
+  Widget _table(
+    _Data data,
+    DateTime start,
+    DateTime end,
+    Map<String, dynamic> report,
+  ) {
+    final lots = {for (final l in data.lots) l.id: l};
+    final costs = {
+      for (final r in report['productReports'] as List)
+        (r as Map)['productId'] as String: r['wasteCost'] as double,
+    };
+    final rows = <DataRow>[];
+
+    for (final product in data.products) {
+      var used = 0.0;
+      var wasted = 0.0;
+      for (final m in data.movements) {
+        final lot = lots[m.lotId];
+        if (lot == null ||
+            lot.productId != product.id ||
+            lot.unit != product.unit ||
+            m.createdAt.isBefore(start) ||
+            !m.createdAt.isBefore(end)) {
+          continue;
+        }
+        if (m.type == 'consumption') used += m.quantity;
+        if (m.type == 'waste') wasted += m.quantity;
+      }
+      final stock = data.lots
+          .where((l) => l.productId == product.id && l.unit == product.unit)
+          .fold<double>(0, (total, l) => total + l.quantity);
+      rows.add(
+        DataRow(
+          cells: [
+            DataCell(Text('${product.name} (${product.unit})')),
+            DataCell(Text(_num(stock))),
+            DataCell(Text(_num(used))),
+            DataCell(Text(_num(wasted))),
+            DataCell(Text(_money(costs[product.id] ?? 0))),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 20,
+          columns: const [
+            DataColumn(label: Text('Ürün')),
+            DataColumn(label: Text('Stok'), numeric: true),
+            DataColumn(label: Text('Tüketim'), numeric: true),
+            DataColumn(label: Text('İsraf'), numeric: true),
+            DataColumn(label: Text('Kayıp'), numeric: true),
+          ],
+          rows: rows,
+        ),
+      ),
+    );
   }
 
   Widget _panel(Widget child) => Card(

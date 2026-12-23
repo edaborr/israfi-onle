@@ -1,203 +1,159 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
+import 'app_images.dart';
 
-/// Ürünün fotoğrafı; yoksa adına uygun renkli zemin ve resim (emoji).
+/// Ürün adına karşılık gelen görselin anahtarı.
+String productImageKey(String name) {
+  final words = name
+      .replaceAll('İ', 'i')
+      .replaceAll('I', 'ı')
+      .toLowerCase()
+      .split(RegExp(r'\s+'));
+  if (words.contains('suyu') && words.length > 1) return 'juice';
+  for (final word in words) {
+    for (final e in _keys.entries) {
+      final match = e.key.length < 4 ? word == e.key : word.startsWith(e.key);
+      if (match) return e.value;
+    }
+  }
+  return 'basket';
+}
+
+const _photos = {
+  'milk', 'spinach', 'tomato', 'egg', 'cheese', 'bread', 'pasta',
+  'milkWide', 'spinachWide', 'omelet',
+};
+
+const Map<String, String> _keys = {
+  'süt': 'milk',
+  'ayran': 'milk',
+  'kefir': 'milk',
+  'ıspanak': 'spinach',
+  'domates': 'tomato',
+  'yumurta': 'egg',
+  'peynir': 'cheese',
+  'kaşar': 'cheese',
+  'ekmek': 'bread',
+  'ekmeğ': 'bread',
+  'simit': 'bread',
+  'makarna': 'pasta',
+  'spagetti': 'pasta',
+  'su': 'water',
+  'soda': 'soda',
+  'kola': 'soda',
+  'gazoz': 'soda',
+  'yoğurt': 'yogurt',
+  'tereyağ': 'butter',
+  'muz': 'banana',
+  'elma': 'apple',
+  'armut': 'pear',
+  'çilek': 'strawberry',
+  'portakal': 'orange',
+  'mandalina': 'orange',
+  'limon': 'lemon',
+  'üzüm': 'grapes',
+  'karpuz': 'watermelon',
+  'şeftali': 'peach',
+  'kiraz': 'cherry',
+  'vişne': 'cherry',
+  'ananas': 'pineapple',
+  'avokado': 'avocado',
+  'salatalık': 'cucumber',
+  'biber': 'pepper',
+  'patates': 'potato',
+  'soğan': 'onion',
+  'sarımsak': 'garlic',
+  'havuç': 'carrot',
+  'patlıcan': 'eggplant',
+  'marul': 'lettuce',
+  'maydanoz': 'lettuce',
+  'roka': 'lettuce',
+  'mısır': 'corn',
+  'mantar': 'mushroom',
+  'brokoli': 'broccoli',
+  'tavuk': 'chicken',
+  'et': 'meat',
+  'kıyma': 'meat',
+  'köfte': 'meat',
+  'balık': 'fish',
+  'sucuk': 'sausage',
+  'sosis': 'sausage',
+  'salam': 'sausage',
+  'pirinç': 'rice',
+  'bulgur': 'grain',
+  'un': 'grain',
+  'fasulye': 'beans',
+  'nohut': 'beans',
+  'mercimek': 'beans',
+  'zeytin': 'oil',
+  'yağ': 'oil',
+  'bal': 'honey',
+  'tuz': 'salt',
+  'kahve': 'coffee',
+  'çay': 'tea',
+  'çikolata': 'chocolate',
+  'bisküvi': 'cookie',
+  'kurabiye': 'cookie',
+  'pasta': 'cake',
+  'kek': 'cake',
+  'dondurma': 'icecream',
+  'konserve': 'can',
+  'salça': 'can',
+};
+
+/// Kullanıcının fotoğrafı varsa o, yoksa ürün adına uygun görsel.
 class ProductVisual extends StatelessWidget {
   const ProductVisual({
     super.key,
     required this.name,
     this.imageUrl,
-    this.icon = Icons.inventory_2_outlined,
-    this.width = 60,
-    this.height = 60,
+    this.imageKey,
+    this.width = 64,
+    this.height = 64,
   });
 
   final String name;
   final String? imageUrl;
-  final IconData icon;
+  final String? imageKey;
   final double width;
   final double height;
 
-  String? get _emoji {
-    final words = name
-        .replaceAll('İ', 'i')
-        .replaceAll('I', 'ı')
-        .toLowerCase()
-        .split(RegExp(r'\s+'));
-    for (final word in words) {
-      for (final e in _emojis.entries) {
-        final match = e.key.length < 4 ? word == e.key : word.startsWith(e.key);
-        if (match) return e.value;
-      }
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final style = _styleFor(name);
-    final emoji = _emoji;
+    var key = imageKey ?? productImageKey(name);
+    if (width > height * 1.3 && (key == 'milk' || key == 'spinach')) {
+      key = '${key}Wide';
+    }
+    final photo = _photos.contains(key);
     final fallback = Container(
       width: width,
       height: height,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: style.background,
-        borderRadius: BorderRadius.circular(16),
+      color: const Color(0xFFF1ECE2),
+      padding: EdgeInsets.all(photo ? 0 : height * 0.12),
+      child: Image.memory(
+        appImage(key),
+        fit: photo ? BoxFit.cover : BoxFit.contain,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
       ),
-      child: emoji == null
-          ? Icon(style.icon, color: style.foreground, size: height * 0.5)
-          : Text(
-              emoji,
-              textScaler: TextScaler.noScaling,
-              style: TextStyle(fontSize: height * 0.55),
-            ),
     );
-
     final url = imageUrl;
-    if (url == null || url.isEmpty) return fallback;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Image.network(
-        url,
-        width: width,
-        height: height,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => fallback,
-      ),
+      borderRadius: BorderRadius.circular(10),
+      child: url == null || url.isEmpty
+          ? fallback
+          : Image.network(
+              url,
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => fallback,
+            ),
     );
-  }
-
-  /// Ürün adına göre ikon ve renk seçer. Yalnızca görünümü etkiler.
-  _TileStyle _styleFor(String productName) {
-    final words = productName
-        .replaceAll('İ', 'i')
-        .replaceAll('I', 'ı')
-        .toLowerCase()
-        .split(RegExp(r'\s+'));
-
-    // Kısa kelimeler birebir aranır ("su", "sucuk" ile karışmasın).
-    bool has(List<String> keys) => words.any(
-      (w) => keys.any((k) => k.length < 4 ? w == k : w.startsWith(k)),
-    );
-
-    if (has(['süt', 'sütü', 'ayran', 'kefir'])) {
-      return const _TileStyle(
-        Icons.local_drink_outlined,
-        Color(0xFFE3EEF7),
-        Color(0xFF35668C),
-      );
-    }
-    if (has(['su', 'suyu', 'soda'])) {
-      return const _TileStyle(
-        Icons.water_drop_outlined,
-        Color(0xFFE0F1F3),
-        Color(0xFF23747D),
-      );
-    }
-    if (has(['peynir', 'yoğurt', 'tereyağ', 'kaymak', 'krema'])) {
-      return const _TileStyle(
-        Icons.breakfast_dining_outlined,
-        Color(0xFFFBF0CF),
-        Color(0xFF8A6A12),
-      );
-    }
-    if (has(['yumurta'])) {
-      return const _TileStyle(
-        Icons.egg_outlined,
-        Color(0xFFF8EBDD),
-        Color(0xFF96613A),
-      );
-    }
-    if (has(['ekmek', 'ekmeğ', 'simit', 'poğaça', 'kek'])) {
-      return const _TileStyle(
-        Icons.bakery_dining_outlined,
-        Color(0xFFF6E6D2),
-        Color(0xFF8C5A24),
-      );
-    }
-    if (has([
-      'ıspanak', 'domates', 'salatalık', 'biber', 'marul', 'patates',
-      'soğan', 'havuç', 'patlıcan', 'kabak', 'sebze',
-    ])) {
-      return const _TileStyle(
-        Icons.eco_outlined,
-        Color(0xFFE3F0DC),
-        Color(0xFF3F7233),
-      );
-    }
-    if (has([
-      'muz', 'elma', 'armut', 'çilek', 'portakal', 'limon', 'üzüm',
-      'mandalina', 'meyve',
-    ])) {
-      return const _TileStyle(
-        Icons.spa_outlined,
-        Color(0xFFFBE4D7),
-        Color(0xFFA8501F),
-      );
-    }
-    if (has(['et', 'tavuk', 'balık', 'kıyma', 'sucuk', 'sosis', 'salam'])) {
-      return const _TileStyle(
-        Icons.set_meal_outlined,
-        Color(0xFFF8DEDB),
-        Color(0xFF9C3B32),
-      );
-    }
-    if (has(['makarna', 'pirinç', 'bulgur', 'un', 'mercimek', 'nohut'])) {
-      return const _TileStyle(
-        Icons.dinner_dining_outlined,
-        Color(0xFFF3ECCF),
-        Color(0xFF76681F),
-      );
-    }
-    return _TileStyle(icon, AppColors.lightGreen, AppColors.primaryGreen);
   }
 }
-
-const Map<String, String> _emojis = {
-  'süt': '🥛',
-  'ayran': '🥛',
-  'kefir': '🥛',
-  'su': '💧',
-  'soda': '🥤',
-  'peynir': '🧀',
-  'yoğurt': '🥣',
-  'tereyağ': '🧈',
-  'yumurta': '🥚',
-  'ekmek': '🍞',
-  'ekmeğ': '🍞',
-  'simit': '🥯',
-  'kek': '🍰',
-  'ıspanak': '🥬',
-  'marul': '🥬',
-  'domates': '🍅',
-  'salatalık': '🥒',
-  'biber': '🫑',
-  'patates': '🥔',
-  'soğan': '🧅',
-  'havuç': '🥕',
-  'patlıcan': '🍆',
-  'muz': '🍌',
-  'elma': '🍎',
-  'armut': '🍐',
-  'çilek': '🍓',
-  'portakal': '🍊',
-  'mandalina': '🍊',
-  'limon': '🍋',
-  'üzüm': '🍇',
-  'tavuk': '🍗',
-  'balık': '🐟',
-  'et': '🥩',
-  'kıyma': '🥩',
-  'sucuk': '🌭',
-  'sosis': '🌭',
-  'makarna': '🍝',
-  'pirinç': '🍚',
-  'bulgur': '🌾',
-  'un': '🌾',
-};
 
 /// Stok listesindeki ürün satırı.
 class ProductTile extends StatelessWidget {
@@ -226,18 +182,16 @@ class ProductTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = statusColor ?? AppColors.textSecondary;
-
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: [
-              ProductVisual(name: name, imageUrl: imageUrl, icon: icon),
-              const SizedBox(width: 14),
+              ProductVisual(name: name, imageUrl: imageUrl),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,11 +199,10 @@ class ProductTile extends StatelessWidget {
                     Text(
                       name,
                       style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
                     Text(
                       quantityText,
                       style: const TextStyle(
@@ -257,43 +210,28 @@ class ProductTile extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    if (dateText != null) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          dateText!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: color,
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+              if (dateText != null) ...[
+                Icon(
+                  Icons.circle,
+                  size: 9,
+                  color: statusColor ?? AppColors.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Text(dateText!, style: const TextStyle(fontSize: 13)),
+              ],
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
             ],
           ),
         ),
       ),
     );
   }
-}
-
-class _TileStyle {
-  const _TileStyle(this.icon, this.background, this.foreground);
-
-  final IconData icon;
-  final Color background;
-  final Color foreground;
 }
