@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Tasarım görselindeki renkler. Renk kodu başka yerde yazılmaz, hep buradan alınır.
+/// Uygulamada kullanılan renkleri merkezi olarak tutar.
+/// Böylece aynı renk farklı ekranlarda tekrar kullanılacağı zaman
+/// renk kodunu yeniden yazmak yerine buradaki sabit üzerinden alınır.
 class AppColors {
+  // Bu sınıftan nesne oluşturulmasını engelliyoruz.
+  // Renklerin tamamına static olarak erişildiği için
+  // AppColors() şeklinde bir nesne oluşturmaya ihtiyaç yok.
   AppColors._();
 
   // Proje belgesindeki ana renkler
@@ -11,7 +16,7 @@ class AppColors {
   static const Color peach = Color(0xFFFBE4D7);
   static const Color alertRed = Color(0xFFBD3F28);
 
-  // Görselden bakarak eklenenler
+  // Görselden bakarak eklenen yardımcı renkler
   static const Color white = Color(0xFFFFFFFF);
   static const Color textPrimary = Color(0xFF1F2A22);
   static const Color textSecondary = Color(0xFF6B746C);

@@ -37,16 +37,25 @@ class ProductModel {
   }
 
   // Firestore verisini ProductModel nesnesine dönüştürür.
+  // Eksik ya da yanlış türde bir alan tüm listeyi çökertmesin.
   factory ProductModel.fromMap(String id, Map<String, dynamic> map) {
+    String text(String key) => map[key]?.toString() ?? '';
+
+    double number(String key) {
+      final value = map[key];
+      if (value is num) return value.toDouble();
+      return double.tryParse('$value'.replaceAll(',', '.')) ?? 0;
+    }
+
     return ProductModel(
       id: id,
-      name: map['name'] as String,
-      barcode: map['barcode'] as String,
-      unit: map['unit'] as String,
-      minimumStock: (map['minimumStock'] as num).toDouble(),
-      unitCost: (map['unitCost'] as num).toDouble(),
-      category: map['category'] as String,
-      photoUrl: map['photoUrl'] as String,
+      name: text('name'),
+      barcode: text('barcode'),
+      unit: text('unit'),
+      minimumStock: number('minimumStock'),
+      unitCost: number('unitCost'),
+      category: text('category'),
+      photoUrl: text('photoUrl'),
       archived: map['archived'] == true,
     );
   }
