@@ -187,7 +187,7 @@ class _StockScreenState extends State<StockScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Stoklarım')),
-            floatingActionButton: !session.canManageProducts
+      floatingActionButton: !session.canManageProducts
           ? null
           : FloatingActionButton.extended(
         onPressed: () => _openAddProductSheet(workspace.id),
@@ -226,7 +226,7 @@ class _StockScreenState extends State<StockScreen> {
                   controller: _searchController,
                   onChanged: (value) => setState(() => _searchQuery = value),
                   decoration: InputDecoration(
-                    hintText: 'Ürün, kategori veya barkod ara',
+                    hintText: 'Ürün veya kategori ara',
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: _searchQuery.isEmpty
                         ? null
@@ -294,7 +294,7 @@ class _StockScreenState extends State<StockScreen> {
                         ? 'Henüz ürün yok'
                         : 'Eşleşen ürün bulunamadı',
                     message: allEntries.isEmpty
-                              ? (session.canManageProducts
+                        ? (session.canManageProducts
                               ? 'Sağ alttaki Ürün ekle butonu ile ilk ürününü ekleyebilirsin.'
                               : 'Ürünleri sahip veya yönetici ekleyebilir.')
                         : 'Arama veya kategori filtresini değiştirmeyi dene.',
@@ -362,7 +362,6 @@ class _AddProductSheetState extends State<_AddProductSheet> {
       TextEditingController(text: '1');
   final TextEditingController _unitCostController =
       TextEditingController(text: '0');
-  final TextEditingController _barcodeController = TextEditingController();
 
   bool _saving = false;
   String? _error;
@@ -374,7 +373,6 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     _unitController.dispose();
     _minStockController.dispose();
     _unitCostController.dispose();
-    _barcodeController.dispose();
     super.dispose();
   }
 
@@ -398,7 +396,7 @@ class _AddProductSheetState extends State<_AddProductSheet> {
     final product = ProductModel(
       id: '',
       name: _nameController.text.trim(),
-      barcode: _barcodeController.text.trim(),
+      barcode: '',
       unit: _unitController.text.trim().isEmpty
           ? 'adet'
           : _unitController.text.trim(),
@@ -498,12 +496,6 @@ class _AddProductSheetState extends State<_AddProductSheet> {
                 ],
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _barcodeController,
-                decoration:
-                    const InputDecoration(labelText: 'Barkod (opsiyonel)'),
-              ),
-              const SizedBox(height: 18),
               ElevatedButton(
                 onPressed: _saving ? null : _submit,
                 child: _saving

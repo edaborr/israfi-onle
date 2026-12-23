@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/notifications/notification_service.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/auth_error_messages.dart';
@@ -85,12 +86,20 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('İsrafı Önle'),
         actions: [
           IconButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Bildirim planlama yakında eklenecek.'),
-                ),
-              );
+            tooltip: 'Tarih hatırlatmaları',
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final text = await NotificationService.instance.remind(
+                  workspace.id,
+                );
+                messenger.showSnackBar(SnackBar(content: Text(text)));
+              } catch (e) {
+                debugPrint('Bildirim hatası: $e');
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Hatırlatmalar kurulamadı.')),
+                );
+              }
             },
             icon: const Icon(Icons.notifications_none_outlined),
           ),
@@ -188,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 10),
                   _buildPrioritySection(snapshot.data!),
                   const SizedBox(height: 16),
-                     if (session.canManageProducts)
+                  if (session.canManageProducts)
                     ElevatedButton.icon(
                     onPressed: () => widget.onNavigateTab?.call(1),
                     icon: const Icon(Icons.add_circle_outline),
