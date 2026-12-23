@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../reports/waste_report_screen.dart';
 
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
@@ -206,6 +207,23 @@ class ProfileScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
+                    if (workspace != null && session.canManageProducts) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.bar_chart_outlined),
+                title: const Text('İsraf raporu'),
+                subtitle: const Text('İsraf edilen ürünler ve tahmini kayıp'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        WasteReportScreen(workspaceId: workspace.id),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           ElevatedButton.icon(
             onPressed: () => _logout(context),
