@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/product_model.dart';
 import '../models/lot_model.dart';
 import '../models/movement_model.dart';
@@ -63,8 +65,9 @@ class HybridRecipeService {
     try {
       aiRecipe = await _aiRecipeService
           .generateRecipe(priorities: availableProducts)
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 40));
     } catch (e) {
+      debugPrint('Yapay zeka tarif hatasi: $e');
       aiError = 'Yapay zekâ tarifi şu anda oluşturulamıyor.';
     }
 

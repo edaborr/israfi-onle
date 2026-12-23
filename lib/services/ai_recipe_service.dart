@@ -48,21 +48,24 @@ class AiRecipeService {
       generationConfig: GenerationConfig(responseMimeType: 'application/json'),
     );
 
-    final response = await model.generateContent([
-      Content.text('''
+    final prompt = '''
 Sen gıda israfını azaltmaya yardımcı olan bir yemek asistanısın.
 
 Mevcut ürünler:
 $ingredients
 
 Kurallar:
-- Öncelik puanı yüksek ürünleri değerlendirmeye çalış.
-- Sadece verilen ürünleri kullan.
+- Yalnızca Türk veya dünya mutfağında bilinen, gerçek bir yemek öner. Yemek uydurma.
+- Öncelik puanı yüksek ürünlerden en az birini ana malzeme yap.
+- Ürünlerin hepsini kullanmak zorunda değilsin. Birbirine uymayan ürünleri aynı tarifte birleştirme (örneğin balık ile süt ürünü veya ekmekli balık kızartması gibi zorlama karışımlar).
+- "ingredients" listesine sadece verilen ürünleri yaz.
+- Yemek için gereken ama listede olmayan malzemeleri "missingIngredients" listesine miktarıyla yaz (en fazla 5 tane).
+- Miktarları 2 kişilik tut; stoğun tamamını kullanmaya çalışma.
 - Mevcut stok miktarlarını aşma.
 - Ürün kimliklerini ve birimlerini değiştirme.
 - Türkçe tarif oluştur.
-- Hazırlanışta başka malzeme kullanma.
-- Uygun tarif yoksa boş JSON nesnesi döndür.
+- Hazırlanışta yalnızca verilen ürünleri, "missingIngredients" listesindekileri, su, tuz, karabiber ve sıvı yağ kullan.
+- Stokta tek ürün olsa bile eksik malzemeleri belirterek mutlaka bir tarif öner.
 
 Yanıtı şu JSON formatında oluştur:
 {
@@ -74,21 +77,31 @@ Yanıtı şu JSON formatında oluştur:
       "unit": "ürün birimi"
     }
   ],
+  "missingIngredients": [
+    "2 diş sarımsak"
+  ],
   "instructions": [
     "Birinci adım",
     "İkinci adım"
   ]
 }
-'''),
-    ]);
+''';
 
-    final recipe = response.text;
+    // Model kurala uymayan bir yanıt verirse bir kez daha dene.
+    for (var attempt = 1; ; attempt++) {
+      try {
+        final response = await model.generateContent([Content.text(prompt)]);
+        final recipe = response.text;
 
-    if (recipe == null || recipe.trim().isEmpty) {
-      throw Exception('Yapay zekâ tarif oluşturamadı.');
+        if (recipe == null || recipe.trim().isEmpty) {
+          throw Exception('Yapay zekâ tarif oluşturamadı.');
+        }
+
+        return validateRecipe(recipe, availableProducts);
+      } catch (e) {
+        if (attempt >= 2) rethrow;
+      }
     }
-
-    return validateRecipe(recipe, availableProducts);
   }
 
   String validateRecipe(
@@ -149,7 +162,13 @@ Yanıtı şu JSON formatında oluştur:
 
       usedQuantities[productId] = totalUsed;
 
-      validatedIngredients.add('- ${product['productName']}: $quantity $unit');
+      final shownQuantity = quantity == quantity.roundToDouble()
+          ? quantity.toInt()
+          : quantity;
+
+      validatedIngredients.add(
+        '- ${product['productName']}: $shownQuantity $unit',
+      );
     }
 
     final steps = instructions
@@ -158,12 +177,21 @@ Yanıtı şu JSON formatında oluştur:
         .map((entry) => '${entry.key + 1}. ${entry.value}')
         .join('\n');
 
+    final missing = data['missingIngredients'];
+    final missingItems = missing is List
+        ? missing.whereType<String>().where((item) => item.trim().isNotEmpty)
+        : const <String>[];
+    final missingSection = missingItems.isEmpty
+        ? ''
+        : '\nAlmanız gerekenler:\n'
+              '${missingItems.map((item) => '- $item').join('\n')}\n';
+
     return '''
 $name
 
 Malzemeler:
 ${validatedIngredients.join('\n')}
-
+$missingSection
 Hazırlanışı:
 $steps
 

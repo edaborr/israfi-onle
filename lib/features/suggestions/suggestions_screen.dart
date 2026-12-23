@@ -1068,7 +1068,8 @@ class _SavedRecipeCard extends StatelessWidget {
                     Text(
                       hasAllIngredients
                           ? 'Tüm malzemeler stokta · %$matchPercentage eşleşme'
-                          : '%$matchPercentage malzeme stokta',
+                          : 'Alınacaklar: '
+                              '${(recipe['missingIngredients'] as List<dynamic>? ?? const []).join(', ')}',
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
