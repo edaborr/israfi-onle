@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../reports/waste_report_screen.dart';
-
+import '../staff/staff_screen.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/auth_error_messages.dart';
@@ -219,6 +219,27 @@ class ProfileScreen extends StatelessWidget {
                   MaterialPageRoute<void>(
                     builder: (_) =>
                         WasteReportScreen(workspaceId: workspace.id),
+                  ),
+                ),
+              ),
+            ),
+          ],
+                    if (workspace != null &&
+              session.isBusiness &&
+              session.canManageProducts) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.groups_outlined),
+                title: const Text('Personel yönetimi'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StaffScreen(
+                      workspaceId: workspace.id,
+                      canManage: session.canManageMembers,
+                      currentUid: session.uid,
+                    ),
                   ),
                 ),
               ),

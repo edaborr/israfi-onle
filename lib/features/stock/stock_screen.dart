@@ -187,7 +187,9 @@ class _StockScreenState extends State<StockScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Stoklarım')),
-      floatingActionButton: FloatingActionButton.extended(
+            floatingActionButton: !session.canManageProducts
+          ? null
+          : FloatingActionButton.extended(
         onPressed: () => _openAddProductSheet(workspace.id),
         backgroundColor: AppColors.primaryGreen,
         foregroundColor: Colors.white,
@@ -292,7 +294,9 @@ class _StockScreenState extends State<StockScreen> {
                         ? 'Henüz ürün yok'
                         : 'Eşleşen ürün bulunamadı',
                     message: allEntries.isEmpty
-                        ? 'Sağ alttaki Ürün ekle butonu ile ilk ürününü ekleyebilirsin.'
+                              ? (session.canManageProducts
+                              ? 'Sağ alttaki Ürün ekle butonu ile ilk ürününü ekleyebilirsin.'
+                              : 'Ürünleri sahip veya yönetici ekleyebilir.')
                         : 'Arama veya kategori filtresini değiştirmeyi dene.',
                   )
                 else ...[

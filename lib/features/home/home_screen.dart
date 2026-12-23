@@ -188,7 +188,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 10),
                   _buildPrioritySection(snapshot.data!),
                   const SizedBox(height: 16),
-                  ElevatedButton.icon(
+                     if (session.canManageProducts)
+                    ElevatedButton.icon(
                     onPressed: () => widget.onNavigateTab?.call(1),
                     icon: const Icon(Icons.add_circle_outline),
                     label: const Text('Ürün ekle'),
