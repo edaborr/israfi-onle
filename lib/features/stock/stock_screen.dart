@@ -75,6 +75,8 @@ class _StockScreenState extends State<StockScreen> {
 
       for (final lot in productLots) {
         totalQty += lot.quantity;
+        // Tükenmiş partinin tarihi dikkate alınmaz.
+        if (lot.quantity <= 0) continue;
         final exp = lot.expiryDate;
         if (earliest == null || exp.isBefore(earliest)) {
           earliest = exp;
@@ -307,7 +309,9 @@ class _StockScreenState extends State<StockScreen> {
                         entry.totalQuantity,
                         entry.product.unit,
                       ),
-                      dateText: _formatExpiry(entry.earliestExpiry),
+                      dateText: entry.lots.isNotEmpty && entry.earliestExpiry == null
+                          ? 'Stok yok'
+                          : _formatExpiry(entry.earliestExpiry),
                       statusColor: _statusColor(entry),
                       imageUrl: entry.product.photoUrl,
                       onTap: () async {

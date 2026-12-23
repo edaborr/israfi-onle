@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/session/session_controller.dart';
+import '../reports/reports_screen.dart';
 
 import '../home/home_screen.dart';
 import '../profile/profile_screen.dart';
@@ -25,40 +29,47 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    final screens = <Widget>[
-      HomeScreen(onNavigateTab: _navigateToTab, refreshTick: _refreshTick),
-      StockScreen(refreshTick: _refreshTick),
-      SuggestionsScreen(refreshTick: _refreshTick),
-      const ProfileScreen(),
-    ];
+    final canReport = context.watch<SessionController>().canManageProducts;
+
+    // Sekme numaraları sabit: 0 Ana Sayfa, 1 Stok, 2 Öneri, 3 Profil, 4 Rapor.
+    final tabs = [0, 1, 2, if (canReport) 4, 3];
+    final current = tabs.contains(_index) ? _index : 0;
+
+    Widget screenFor(int id) => switch (id) {
+      0 => HomeScreen(onNavigateTab: _navigateToTab, refreshTick: _refreshTick),
+      1 => StockScreen(refreshTick: _refreshTick),
+      2 => SuggestionsScreen(refreshTick: _refreshTick),
+      4 => ReportsScreen(refreshTick: _refreshTick),
+      _ => const ProfileScreen(),
+    };
+
+    NavigationDestination destinationFor(int id) {
+      final (icon, selected, label) = switch (id) {
+        0 => (Icons.home_outlined, Icons.home_rounded, 'Ana Sayfa'),
+        1 => (Icons.inventory_2_outlined, Icons.inventory_2, 'Stoklarım'),
+        2 => (Icons.lightbulb_outline, Icons.lightbulb, 'Öneriler'),
+        4 => (Icons.bar_chart_outlined, Icons.bar_chart, 'Raporlar'),
+        _ => (Icons.person_outline, Icons.person, 'Profil'),
+      };
+      return NavigationDestination(
+        icon: Icon(icon),
+        selectedIcon: Icon(selected),
+        label: label,
+      );
+    }
 
     return Scaffold(
-      body: IndexedStack(index: _index, children: screens),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _navigateToTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Ana Sayfa',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Stoklarım',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.lightbulb_outline),
-            selectedIcon: Icon(Icons.lightbulb),
-            label: 'Öneriler',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profil',
-          ),
+      body: IndexedStack(
+        index: tabs.indexOf(current),
+        children: [
+          for (final id in tabs)
+            KeyedSubtree(key: ValueKey(id), child: screenFor(id)),
         ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tabs.indexOf(current),
+        onDestinationSelected: (i) => _navigateToTab(tabs[i]),
+        destinations: [for (final id in tabs) destinationFor(id)],
       ),
     );
   }
