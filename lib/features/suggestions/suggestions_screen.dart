@@ -9,6 +9,7 @@ import '../../models/lot_model.dart';
 import '../../models/movement_model.dart';
 import '../../models/product_model.dart';
 import '../../models/shopping_item_model.dart';
+import '../../services/critical_stock_service.dart';
 import '../../services/hybrid_recipe_service.dart';
 import '../../services/lot_service.dart';
 import '../../services/movement_service.dart';
@@ -30,6 +31,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   final LotService _lotService = LotService();
   final MovementService _movementService = MovementService();
   final PriorityService _priorityService = PriorityService();
+  final CriticalStockService _criticalStockService = CriticalStockService();
   final ShoppingListService _shoppingListService = ShoppingListService();
   final HybridRecipeService _hybridRecipeService = HybridRecipeService();
 
@@ -82,6 +84,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
     return <String, dynamic>{
       'priorityRows': priorityRows,
+      'criticalRows': _criticalStockService.getCriticalProducts(
+        products: products,
+        lots: lots,
+      ),
       'shoppingItems': shoppingItems,
       'products': products,
       'lots': lots,
@@ -199,6 +205,92 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
         setState(() => _submitting = false);
       }
     }
+  }
+
+  Future<void> _addCriticalItem(String workspaceId, String name) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _submitting = true);
+
+    try {
+      await _shoppingListService.addItem(
+        workspaceId,
+        ShoppingItemModel(
+          id: '',
+          name: name,
+          isPurchased: false,
+          createdAt: DateTime.now(),
+        ),
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('$name alışveriş listesine eklendi.')),
+      );
+      await _refresh(workspaceId);
+    } catch (e) {
+      final text = e.toString();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            text.startsWith('Exception: ')
+                ? text.substring('Exception: '.length)
+                : authErrorMessage(e),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Widget _buildCriticalSection(
+    String workspaceId,
+    List<Map<String, dynamic>> rows,
+    List<ShoppingItemModel> shoppingItems,
+  ) {
+    final pending = {
+      for (final item in shoppingItems)
+        if (!item.isPurchased) item.name.trim().toLowerCase(),
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader(title: 'Kritik stok'),
+        const SizedBox(height: 8),
+        Card(
+          child: Column(
+            children: [
+              for (final row in rows)
+                ListTile(
+                  dense: true,
+                  title: Text(row['productName'] as String),
+                  subtitle: Text(
+                    row['status'] == 'outOfStock'
+                        ? 'Stok bitti'
+                        : 'Kalan: ${_formatQty((row['totalQuantity'] as num).toDouble(), row['unit'] as String)}'
+                              ' · En az: ${_formatQty((row['minimumStock'] as num).toDouble(), row['unit'] as String)}',
+                  ),
+                  trailing:
+                      pending.contains(
+                        (row['productName'] as String).trim().toLowerCase(),
+                      )
+                      ? const StatusBadge(label: 'Listede')
+                      : TextButton(
+                          onPressed: _submitting
+                              ? null
+                              : () => _addCriticalItem(
+                                  workspaceId,
+                                  row['productName'] as String,
+                                ),
+                          child: const Text('Listeye ekle'),
+                        ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+      ],
+    );
   }
 
   String _formatQty(double value, String unit) {
@@ -466,6 +558,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
            
 
+          final criticalRows =
+              (data?['criticalRows'] as List<dynamic>?)
+                  ?.cast<Map<String, dynamic>>() ??
+              const <Map<String, dynamic>>[];
+
           return RefreshIndicator(
             onRefresh: () => _refresh(workspace.id),
             child: ListView(
@@ -551,6 +648,13 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
 
                _buildRecipeArea(data),
                 const SizedBox(height: 22),
+
+                if (criticalRows.isNotEmpty)
+                  _buildCriticalSection(
+                    workspace.id,
+                    criticalRows,
+                    shoppingItems,
+                  ),
 
                 const SectionHeader(
                   title: 'Alışveriş listesi',
