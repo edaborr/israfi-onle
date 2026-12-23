@@ -307,8 +307,7 @@ class _StockScreenState extends State<StockScreen> {
                         entry.totalQuantity,
                         entry.product.unit,
                       ),
-                      dateText:
-                          '${entry.product.category} · ${_formatExpiry(entry.earliestExpiry)}',
+                      dateText: _formatExpiry(entry.earliestExpiry),
                       statusColor: _statusColor(entry),
                       imageUrl: entry.product.photoUrl,
                       onTap: () async {
