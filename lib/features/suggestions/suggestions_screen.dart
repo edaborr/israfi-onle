@@ -521,6 +521,101 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     );
   }
 
+  Widget _buildHeroCard(Map<String, dynamic> row) {
+    final name = row['productName'] as String? ?? '';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.peach,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          ProductVisual(name: name, width: 84, height: 96),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Önce bunu tüket',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.alertRed,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$name · ${_daysText(row['daysRemaining'] as int)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (row['hasExpiredTett'] == true)
+                  const Text('TETT tarihi geçmiş, tüketmeden önce kontrol et.'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPriorityRow(Map<String, dynamic> row) {
+    final name = row['productName'] as String? ?? '';
+    final score = row['priorityScore'] as double;
+    final level = row['priorityLevel'] as String;
+    final color = level == 'high'
+        ? AppColors.alertRed
+        : level == 'medium'
+        ? AppColors.statusOrange
+        : AppColors.statusGreen;
+    final quantity = _formatQty(
+      (row['totalQuantity'] as num).toDouble(),
+      row['unit'] as String,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          ProductVisual(name: name, width: 48, height: 48),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  '$quantity · ${_daysText(row['daysRemaining'] as int)}'
+                  ' · Puan: ${score.round()}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                if (row['hasExpiredTett'] == true)
+                  const Text(
+                    'TETT tarihi geçmiş, tüketmeden önce kontrol et.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: (score / 100).clamp(0.0, 1.0),
+                  minHeight: 6,
+                  color: color,
+                  backgroundColor: AppColors.border,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          StatusBadge(label: _levelText(level), urgent: level == 'high'),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
@@ -573,6 +668,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                   const SizedBox(height: 12),
                 ],
 
+                if (priorityRows.isNotEmpty) ...[
+                  _buildHeroCard(priorityRows.first),
+                  const SizedBox(height: 22),
+                ],
+
                 const SectionHeader(
                   title: 'Önce tüketilecek ürünler',
                 ),
@@ -617,28 +717,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                     child: Column(
                       children: [
                         for (final row in priorityRows.take(5))
-                          ListTile(
-                            dense: true,
-                            title: Text(
-                              row['productName'] as String? ?? '',
-                            ),
-                            subtitle: Text(
-                              '${_formatQty(
-                                (row['totalQuantity'] as num).toDouble(),
-                                row['unit'] as String,
-                              )}'
-                              ' · ${_daysText(row['daysRemaining'] as int)}'
-                              ' · Puan: '
-                              '${(row['priorityScore'] as double).round()}'
-                              '${row['hasExpiredTett'] == true ? '\nTETT tarihi geçmiş, tüketmeden önce kontrol et.' : ''}',
-                            ),
-                            trailing: StatusBadge(
-                              label: _levelText(
-                                row['priorityLevel'] as String,
-                              ),
-                              urgent: row['priorityLevel'] == 'high',
-                            ),
-                          ),
+                          _buildPriorityRow(row),
                       ],
                     ),
                   ),

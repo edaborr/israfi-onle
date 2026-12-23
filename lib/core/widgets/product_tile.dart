@@ -2,52 +2,68 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Stok listesindeki ürün satırı: fotoğraf, ad, miktar, tarih ve durum noktası.
-class ProductTile extends StatelessWidget {
-  const ProductTile({
+/// Ürünün fotoğrafı; yoksa adına uygun renkli zemin ve resim (emoji).
+class ProductVisual extends StatelessWidget {
+  const ProductVisual({
     super.key,
     required this.name,
-    required this.quantityText,
-    this.dateText,
-    this.statusColor,
     this.imageUrl,
     this.icon = Icons.inventory_2_outlined,
-    this.onTap,
+    this.width = 60,
+    this.height = 60,
   });
 
   final String name;
-  final String quantityText;
-  final String? dateText;
-
-  /// Tarih yanındaki nokta rengi (kırmızı, turuncu, yeşil).
-  final Color? statusColor;
-
-  /// Fotoğraf adresi yoksa veya yüklenemezse ikon gösterilir.
   final String? imageUrl;
   final IconData icon;
-  final VoidCallback? onTap;
+  final double width;
+  final double height;
 
-  Widget _leading() {
+  String? get _emoji {
+    final words = name
+        .replaceAll('İ', 'i')
+        .replaceAll('I', 'ı')
+        .toLowerCase()
+        .split(RegExp(r'\s+'));
+    for (final word in words) {
+      for (final e in _emojis.entries) {
+        final match = e.key.length < 4 ? word == e.key : word.startsWith(e.key);
+        if (match) return e.value;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final style = _styleFor(name);
+    final emoji = _emoji;
     final fallback = Container(
-      width: 52,
-      height: 52,
+      width: width,
+      height: height,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: style.background,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Icon(style.icon, color: style.foreground, size: 26),
+      child: emoji == null
+          ? Icon(style.icon, color: style.foreground, size: height * 0.5)
+          : Text(
+              emoji,
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(fontSize: height * 0.55),
+            ),
     );
 
     final url = imageUrl;
     if (url == null || url.isEmpty) return fallback;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: Image.network(
         url,
-        width: 52,
-        height: 52,
+        width: width,
+        height: height,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) => fallback,
       ),
@@ -138,9 +154,80 @@ class ProductTile extends StatelessWidget {
     }
     return _TileStyle(icon, AppColors.lightGreen, AppColors.primaryGreen);
   }
+}
+
+const Map<String, String> _emojis = {
+  'süt': '🥛',
+  'ayran': '🥛',
+  'kefir': '🥛',
+  'su': '💧',
+  'soda': '🥤',
+  'peynir': '🧀',
+  'yoğurt': '🥣',
+  'tereyağ': '🧈',
+  'yumurta': '🥚',
+  'ekmek': '🍞',
+  'ekmeğ': '🍞',
+  'simit': '🥯',
+  'kek': '🍰',
+  'ıspanak': '🥬',
+  'marul': '🥬',
+  'domates': '🍅',
+  'salatalık': '🥒',
+  'biber': '🫑',
+  'patates': '🥔',
+  'soğan': '🧅',
+  'havuç': '🥕',
+  'patlıcan': '🍆',
+  'muz': '🍌',
+  'elma': '🍎',
+  'armut': '🍐',
+  'çilek': '🍓',
+  'portakal': '🍊',
+  'mandalina': '🍊',
+  'limon': '🍋',
+  'üzüm': '🍇',
+  'tavuk': '🍗',
+  'balık': '🐟',
+  'et': '🥩',
+  'kıyma': '🥩',
+  'sucuk': '🌭',
+  'sosis': '🌭',
+  'makarna': '🍝',
+  'pirinç': '🍚',
+  'bulgur': '🌾',
+  'un': '🌾',
+};
+
+/// Stok listesindeki ürün satırı.
+class ProductTile extends StatelessWidget {
+  const ProductTile({
+    super.key,
+    required this.name,
+    required this.quantityText,
+    this.dateText,
+    this.statusColor,
+    this.imageUrl,
+    this.icon = Icons.inventory_2_outlined,
+    this.onTap,
+  });
+
+  final String name;
+  final String quantityText;
+  final String? dateText;
+
+  /// Tarih yanındaki nokta rengi (kırmızı, turuncu, yeşil).
+  final Color? statusColor;
+
+  /// Fotoğraf adresi yoksa veya yüklenemezse ikon gösterilir.
+  final String? imageUrl;
+  final IconData icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final color = statusColor ?? AppColors.textSecondary;
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -149,8 +236,8 @@ class ProductTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              _leading(),
-              const SizedBox(width: 12),
+              ProductVisual(name: name, imageUrl: imageUrl, icon: icon),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +245,7 @@ class ProductTile extends StatelessWidget {
                     Text(
                       name,
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -170,16 +257,30 @@ class ProductTile extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (dateText != null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          dateText!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: color,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              if (dateText != null) ...[
-                if (statusColor != null) ...[
-                  Icon(Icons.circle, size: 8, color: statusColor),
-                  const SizedBox(width: 6),
-                ],
-                Text(dateText!, style: const TextStyle(fontSize: 13)),
-              ],
               const Icon(Icons.chevron_right, color: AppColors.textSecondary),
             ],
           ),

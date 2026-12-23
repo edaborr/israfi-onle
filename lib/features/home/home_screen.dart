@@ -83,7 +83,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('İsrafı Önle'),
+        centerTitle: false,
+        titleSpacing: 20,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.eco, color: AppColors.primaryGreen, size: 28),
+            SizedBox(width: 8),
+            Text(
+              'İsrafı Önle',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primaryGreen,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Tarih hatırlatmaları',
@@ -113,59 +129,61 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(
-                  'Merhaba, ${session.firstName}',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryGreen,
+                    borderRadius: BorderRadius.circular(24),
                   ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Daha bilinçli bir tüketim için stoklarını takip et.',
-                  style: TextStyle(color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () => showWorkspaceSheet(context),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          Icon(
-                            workspace.type == 'business'
-                                ? Icons.storefront_outlined
-                                : Icons.home_outlined,
-                            color: AppColors.primaryGreen,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Merhaba, ${session.firstName}',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Daha bilinçli bir tüketim için stoklarını takip et.',
+                        style: TextStyle(color: AppColors.lightGreen),
+                      ),
+                      const SizedBox(height: 16),
+                      Material(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => showWorkspaceSheet(context),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
                               children: [
-                                Text(
-                                  workspace.name,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+                                Icon(
+                                  workspace.type == 'business'
+                                      ? Icons.storefront_outlined
+                                      : Icons.home_outlined,
+                                  color: AppColors.primaryGreen,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${workspace.name} · ${session.workspaceTypeLabel} · ${session.roleLabel}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${session.workspaceTypeLabel} · ${session.roleLabel}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
+                                const Icon(Icons.expand_more),
                               ],
                             ),
                           ),
-                          const Icon(Icons.expand_more),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -211,6 +229,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   _buildShoppingPreview(snapshot.data!),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.lightGreen,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.eco_outlined, color: AppColors.primaryGreen),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Gıda israfını azaltmak için küçük adımlar büyük fark yaratır.',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -268,22 +305,73 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final preview = data.priorityItems.take(3).toList();
-    return Column(
-      children: [
-        for (final item in preview) ...[
-          ProductTile(
-            name: item.productName,
-            quantityText: _formatQuantity(item.totalQuantity, item.unit),
-            dateText: item.daysRemaining < 0
-                ? '${item.daysRemaining.abs()} gün geçti'
-                : '${item.daysRemaining} gün kaldı',
-            statusColor: _statusColorFor(item),
-            imageUrl: item.photoUrl,
-            onTap: () => widget.onNavigateTab?.call(1),
-          ),
-          const SizedBox(height: 10),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final item in preview)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: _buildPriorityCard(item),
+            ),
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _buildPriorityCard(HomePriorityItem item) {
+    final color = _statusColorFor(item);
+    return SizedBox(
+      width: 156,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => widget.onNavigateTab?.call(1),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ProductVisual(
+                  name: item.productName,
+                  imageUrl: item.photoUrl,
+                  width: double.infinity,
+                  height: 92,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  item.productName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  _formatQuantity(item.totalQuantity, item.unit),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  item.daysRemaining < 0
+                      ? '${item.daysRemaining.abs()} gün geçti'
+                      : '${item.daysRemaining} gün kaldı',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
