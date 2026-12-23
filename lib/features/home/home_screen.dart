@@ -414,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       icon: const Icon(Icons.add_circle_outline),
 
                       // Butonun üzerindeki yazı.
-                      label: const Text('Ürün ekle'),
+                      label: const Text('Ürün Ekle'),
                     ),
 
                     const SizedBox(height: 16),
@@ -534,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
           false,
         ),
 
-        const SizedBox(width: 10),
+        const SizedBox(width: 20),
 
         // 2. kart
         card(
