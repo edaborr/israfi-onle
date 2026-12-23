@@ -17,89 +17,72 @@ String productImageKey(String name) {
       if (match) return e.value;
     }
   }
-  return 'basket';
+  return '';
 }
-
-const _photos = {
-  'milk', 'spinach', 'tomato', 'egg', 'cheese', 'bread', 'pasta',
-  'milkWide', 'spinachWide', 'omelet',
-};
 
 const Map<String, String> _keys = {
   'süt': 'milk',
-  'ayran': 'milk',
-  'kefir': 'milk',
-  'ıspanak': 'spinach',
-  'domates': 'tomato',
-  'yumurta': 'egg',
-  'peynir': 'cheese',
-  'kaşar': 'cheese',
-  'ekmek': 'bread',
-  'ekmeğ': 'bread',
-  'simit': 'bread',
-  'makarna': 'pasta',
-  'spagetti': 'pasta',
-  'su': 'water',
-  'soda': 'soda',
-  'kola': 'soda',
-  'gazoz': 'soda',
+  'ayran': 'ayran',
+  'kefir': 'ayran',
   'yoğurt': 'yogurt',
+  'kaşar': 'kashar',
+  'peynir': 'cheese',
   'tereyağ': 'butter',
-  'muz': 'banana',
-  'elma': 'apple',
-  'armut': 'pear',
-  'çilek': 'strawberry',
-  'portakal': 'orange',
-  'mandalina': 'orange',
-  'limon': 'lemon',
-  'üzüm': 'grapes',
-  'karpuz': 'watermelon',
-  'şeftali': 'peach',
-  'kiraz': 'cherry',
-  'vişne': 'cherry',
-  'ananas': 'pineapple',
-  'avokado': 'avocado',
+  'yumurta': 'egg',
+  'krema': 'cream',
+  'kaymak': 'cream',
+  'zeytinyağ': 'oil',
+  'zeytin': 'olive',
+  'yağ': 'oil',
+  'domates': 'tomato',
   'salatalık': 'cucumber',
   'biber': 'pepper',
+  'patlıcan': 'eggplant',
+  'kabak': 'zucchini',
   'patates': 'potato',
   'soğan': 'onion',
   'sarımsak': 'garlic',
   'havuç': 'carrot',
-  'patlıcan': 'eggplant',
+  'ıspanak': 'spinach',
   'marul': 'lettuce',
-  'maydanoz': 'lettuce',
   'roka': 'lettuce',
-  'mısır': 'corn',
-  'mantar': 'mushroom',
+  'maydanoz': 'parsley',
   'brokoli': 'broccoli',
+  'mantar': 'mushroom',
+  'limon': 'lemon',
+  'elma': 'apple',
+  'muz': 'banana',
+  'portakal': 'orange',
+  'mandalina': 'orange',
+  'çilek': 'strawberry',
+  'üzüm': 'grapes',
+  'karpuz': 'watermelon',
+  'armut': 'pear',
+  'şeftali': 'peach',
+  'avokado': 'avocado',
   'tavuk': 'chicken',
+  'kıyma': 'mince',
+  'köfte': 'mince',
   'et': 'meat',
-  'kıyma': 'meat',
-  'köfte': 'meat',
   'balık': 'fish',
-  'sucuk': 'sausage',
+  'sucuk': 'sucuk',
   'sosis': 'sausage',
   'salam': 'sausage',
+  'ekmek': 'bread',
+  'ekmeğ': 'bread',
+  'simit': 'simit',
+  'makarna': 'pasta',
+  'spagetti': 'pasta',
   'pirinç': 'rice',
-  'bulgur': 'grain',
-  'un': 'grain',
+  'bulgur': 'bulgur',
+  'yulaf': 'oat',
+  'mercimek': 'lentil',
+  'nohut': 'chickpea',
   'fasulye': 'beans',
-  'nohut': 'beans',
-  'mercimek': 'beans',
-  'zeytin': 'oil',
-  'yağ': 'oil',
+  'un': 'flour',
+  'salça': 'paste',
   'bal': 'honey',
-  'tuz': 'salt',
-  'kahve': 'coffee',
-  'çay': 'tea',
-  'çikolata': 'chocolate',
-  'bisküvi': 'cookie',
-  'kurabiye': 'cookie',
-  'pasta': 'cake',
-  'kek': 'cake',
-  'dondurma': 'icecream',
-  'konserve': 'can',
-  'salça': 'can',
+  'su': 'water',
 };
 
 /// Kullanıcının fotoğrafı varsa o, yoksa ürün adına uygun görsel.
@@ -121,22 +104,33 @@ class ProductVisual extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var key = imageKey ?? productImageKey(name);
-    if (width > height * 1.3 && (key == 'milk' || key == 'spinach')) {
-      key = '${key}Wide';
-    }
-    final photo = _photos.contains(key);
+    final key = imageKey ?? productImageKey(name);
+    // Fotoğrafı olmayan ürünlerde baş harf gösterilir.
+    final initial = name.trim().isEmpty
+        ? '?'
+        : String.fromCharCode(name.trim().runes.first).toUpperCase();
     final fallback = Container(
       width: width,
       height: height,
+      alignment: Alignment.center,
       color: const Color(0xFFF1ECE2),
-      padding: EdgeInsets.all(photo ? 0 : height * 0.12),
-      child: Image.memory(
-        appImage(key),
-        fit: photo ? BoxFit.cover : BoxFit.contain,
-        gaplessPlayback: true,
-        filterQuality: FilterQuality.medium,
-      ),
+      child: key.isEmpty
+          ? Text(
+              initial,
+              style: TextStyle(
+                fontSize: height * 0.4,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryGreen,
+              ),
+            )
+          : Image.memory(
+              appImage(key),
+              width: width,
+              height: height,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+            ),
     );
     final url = imageUrl;
 

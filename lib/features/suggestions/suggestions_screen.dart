@@ -564,7 +564,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              ProductVisual(name: name, width: 72, height: 96),
+              ProductVisual(name: name, width: 96, height: 96),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -897,13 +897,14 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 }
 
+/// Tarif adındaki yemeğe veya ana malzemeye uygun fotoğraf.
 String _recipeImage(String title) {
   final t = title.replaceAll('İ', 'i').toLowerCase();
-  if (t.contains('omlet')) return 'omelet';
-  if (t.contains('salata')) return 'salad';
-  if (t.contains('çorba')) return 'soup';
-  if (t.contains('makarna')) return 'pasta';
-  return 'dish';
+  if (t.contains('omlet') || t.contains('menemen')) return 'egg';
+  if (t.contains('salata')) return 'lettuce';
+  if (t.contains('çorba')) return 'lentil';
+  final key = productImageKey(title);
+  return key.isEmpty ? 'tomato' : key;
 }
 
 /// Bu ayki israfı geçen ayın aynı günleriyle karşılaştırır.

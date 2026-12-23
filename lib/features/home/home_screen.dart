@@ -311,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 name: item.productName,
                 imageUrl: item.photoUrl,
                 width: double.infinity,
-                height: 96,
+                height: 136,
               ),
               const SizedBox(height: 10),
               Text(

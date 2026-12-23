@@ -322,10 +322,12 @@ class _StockScreenState extends State<StockScreen> {
                         entry.totalQuantity,
                         entry.product.unit,
                       ),
-                      dateText: entry.lots.isNotEmpty && entry.earliestExpiry == null
+                      dateText: entry.totalQuantity <= 0
                           ? 'Stok yok'
                           : _formatExpiry(entry.earliestExpiry),
-                      statusColor: _statusColor(entry),
+                      statusColor: entry.totalQuantity <= 0
+                          ? AppColors.textSecondary
+                          : _statusColor(entry),
                       imageUrl: entry.product.photoUrl,
                       onTap: () async {
                         final changed = await showProductDetailSheet(
