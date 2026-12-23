@@ -521,6 +521,45 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     );
   }
 
+  Widget _buildHeroCard(Map<String, dynamic> row) {
+    final name = row['productName'] as String? ?? '';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.peach,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        children: [
+          ProductVisual(name: name, width: 84, height: 96),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Önce bunu tüket',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.alertRed,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$name · ${_daysText(row['daysRemaining'] as int)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (row['hasExpiredTett'] == true)
+                  const Text('TETT tarihi geçmiş, tüketmeden önce kontrol et.'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPriorityRow(Map<String, dynamic> row) {
     final name = row['productName'] as String? ?? '';
     final score = row['priorityScore'] as double;
@@ -539,7 +578,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          ProductVisual(name: name),
+          ProductVisual(name: name, width: 48, height: 48),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -562,7 +601,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 const SizedBox(height: 6),
                 LinearProgressIndicator(
                   value: (score / 100).clamp(0.0, 1.0),
-                  minHeight: 3,
+                  minHeight: 6,
                   color: color,
                   backgroundColor: AppColors.border,
                   borderRadius: BorderRadius.circular(6),
@@ -571,16 +610,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          SizedBox(
-            width: 64,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: StatusBadge(
-                label: _levelText(level),
-                urgent: level == 'high',
-              ),
-            ),
-          ),
+          StatusBadge(label: _levelText(level), urgent: level == 'high'),
         ],
       ),
     );
@@ -636,6 +666,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
                 if (_error != null) ...[
                   ErrorBanner(message: _error!),
                   const SizedBox(height: 12),
+                ],
+
+                if (priorityRows.isNotEmpty) ...[
+                  _buildHeroCard(priorityRows.first),
+                  const SizedBox(height: 22),
                 ],
 
                 const SectionHeader(
