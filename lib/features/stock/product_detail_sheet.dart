@@ -14,6 +14,7 @@ Future<bool?> showProductDetailSheet({
   required ProductModel product,
   required List<LotModel> lots,
   required LotService lotService,
+  required bool canManage,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -23,6 +24,7 @@ Future<bool?> showProductDetailSheet({
       product: product,
       initialLots: lots,
       lotService: lotService,
+      canManage: canManage,
     ),
   );
 }
@@ -33,12 +35,16 @@ class _ProductDetailSheet extends StatefulWidget {
     required this.product,
     required this.initialLots,
     required this.lotService,
+    required this.canManage,
   });
 
   final String workspaceId;
   final ProductModel product;
   final List<LotModel> initialLots;
   final LotService lotService;
+
+  /// Sahip veya yönetici ise true. Parti ekleme ve silme yalnızca bu rollerde.
+  final bool canManage;
 
   @override
   State<_ProductDetailSheet> createState() => _ProductDetailSheetState();
@@ -81,6 +87,35 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     final isWhole = value == value.roundToDouble();
     final text = isWhole ? value.toInt().toString() : value.toStringAsFixed(1);
     return '$text $unit';
+  }
+
+  bool _isExpired(LotModel lot) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return lot.expiryDate.toLocal().isBefore(today);
+  }
+
+  /// Partinin durumunu gösteren rozet. Normal partide null döner.
+  ({String label, bool urgent})? _lotStatus(LotModel lot) {
+    if (lot.quantity <= 0) return (label: 'Bitti', urgent: false);
+    if (!_isExpired(lot)) return null;
+
+    return lot.dateType == 'TETT'
+        ? (label: 'TETT geçti', urgent: true)
+        : (label: 'Süresi geçti', urgent: true);
+  }
+
+  /// Güvenlik kuralları: yalnızca sahip veya yönetici, miktarı 0 olan ve
+  /// hiç stok hareketi görmemiş partiyi silebilir.
+  bool _canDelete(LotModel lot) {
+    return widget.canManage && lot.quantity == 0 && !lot.hasMovement;
+  }
+
+  /// STT'si geçmiş ve stoğu olan parti var mı? Bu partiler tüketilemez.
+  bool get _hasExpiredSttStock {
+    return _lots.any(
+      (lot) => lot.quantity > 0 && lot.dateType == 'STT' && _isExpired(lot),
+    );
   }
 
   Future<void> _pickExpiryDate() async {
@@ -175,6 +210,146 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
     }
   }
 
+  Future<void> _confirmDeleteLot(LotModel lot) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Parti silinsin mi?'),
+        content: const Text(
+          'Bu işlem partiyi kalıcı olarak siler. Yanlış girilmiş bir partiyi '
+          'düzeltmek için kullanın. Tüketilen veya israf edilen ürünler için '
+          '"Tüketim / israf / geçmiş" bölümünü kullanın.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Vazgeç'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Sil'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true) await _deleteLot(lot);
+  }
+
+  Widget _lotTile(LotModel lot) {
+    final status = _lotStatus(lot);
+    final canDelete = _canDelete(lot);
+
+    return ListTile(
+      dense: true,
+      title: Text(_formatQty(lot.quantity, lot.unit)),
+      subtitle: Text(
+        '${lot.dateType}: ${_formatDate(lot.expiryDate)}'
+        '${lot.batchNumber.isEmpty ? '' : ' · ${lot.batchNumber}'}',
+      ),
+      trailing: (status == null && !canDelete)
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (status != null)
+                  StatusBadge(label: status.label, urgent: status.urgent),
+                if (canDelete)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: AppColors.alertRed,
+                    ),
+                    onPressed: _saving ? null : () => _confirmDeleteLot(lot),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _addLotForm() {
+    return Form(
+      key: _formKey,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _quantityController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Miktar (${widget.product.unit})',
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Zorunlu';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _dateType,
+                  decoration: const InputDecoration(labelText: 'Tarih tipi'),
+                  items: const [
+                    DropdownMenuItem(value: 'STT', child: Text('STT')),
+                    DropdownMenuItem(value: 'TETT', child: Text('TETT')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _dateType = value);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _pickExpiryDate,
+                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  label: Text(_formatDate(_expiryDate)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: _batchController,
+                  decoration: const InputDecoration(
+                    labelText: 'Parti no (opsiyonel)',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _saving ? null : _addLot,
+              icon: _saving
+                  ? const SizedBox(
+                      height: 18,
+                      width: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add),
+              label: const Text('Parti ekle'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
@@ -260,118 +435,38 @@ class _ProductDetailSheetState extends State<_ProductDetailSheet> {
                 Card(
                   child: Column(
                     children: [
-                      for (final lot in _lots)
-                        ListTile(
-                          dense: true,
-                          title: Text(_formatQty(lot.quantity, lot.unit)),
-                          subtitle: Text(
-                            '${lot.dateType}: ${_formatDate(lot.expiryDate)}'
-                            '${lot.batchNumber.isEmpty ? '' : ' · ${lot.batchNumber}'}',
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              color: AppColors.alertRed,
-                            ),
-                            onPressed: _saving ? null : () => _deleteLot(lot),
-                          ),
-                        ),
+                      for (final lot in _lots) _lotTile(lot),
                     ],
                   ),
                 ),
-              const SizedBox(height: 16),
-              const Text(
-                'Yeni parti ekle',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _quantityController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              labelText: 'Miktar (${widget.product.unit})',
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Zorunlu';
-                              }
-                              return null;
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _dateType,
-                            decoration:
-                                const InputDecoration(labelText: 'Tarih tipi'),
-                            items: const [
-                              DropdownMenuItem(value: 'STT', child: Text('STT')),
-                              DropdownMenuItem(
-                                value: 'TETT',
-                                child: Text('TETT'),
-                              ),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _dateType = value);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _pickExpiryDate,
-                            icon: const Icon(
-                              Icons.calendar_today_outlined,
-                              size: 18,
-                            ),
-                            label: Text(_formatDate(_expiryDate)),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _batchController,
-                            decoration: const InputDecoration(
-                              labelText: 'Parti no (opsiyonel)',
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _saving ? null : _addLot,
-                        icon: _saving
-                            ? const SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.add),
-                        label: const Text('Parti ekle'),
-                      ),
-                    ),
-                  ],
+              if (_hasExpiredSttStock) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'STT tarihi geçen partiler tüketilemez. Bu partileri '
+                  '"Tüketim / israf / geçmiş" bölümünden israf olarak kaydedin.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
-              ),
+              ],
+              const SizedBox(height: 16),
+              if (widget.canManage) ...[
+                const Text(
+                  'Yeni parti ekle',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                _addLotForm(),
+              ] else
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Text(
+                      'Parti ekleme ve silme yetkisi sahip ve yönetici '
+                      'rollerindedir. Stok hareketlerini yukarıdan '
+                      'kaydedebilirsiniz.',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

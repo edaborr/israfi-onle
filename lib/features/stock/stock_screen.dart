@@ -313,6 +313,8 @@ class _StockScreenState extends State<StockScreen> {
                           workspaceId: workspace.id,
                           product: entry.product,
                           lots: entry.lots,
+                                                    canManage:
+                              context.read<SessionController>().canManageProducts,
                           lotService: _lotService,
                         );
                         if (changed == true && mounted) {

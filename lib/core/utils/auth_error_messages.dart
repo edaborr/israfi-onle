@@ -28,8 +28,9 @@ String authErrorMessage(Object error) {
   }
 
   if (error is FirebaseException) {
-    if (error.code == 'permission-denied') {
-      return 'Bu işlem için izniniz yok (permission-denied).';
+        if (error.code == 'permission-denied') {
+      return 'Bu işlem için yetkiniz yok ya da güvenlik kuralları buna izin '
+          'vermiyor.';
     }
     if (error.code == 'unavailable') {
       return 'Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin.';

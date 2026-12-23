@@ -9,6 +9,11 @@ class LotModel {
   final String dateType;
   final String batchNumber;
 
+  /// Partinin üzerinde en az bir stok hareketi olduysa true.
+  /// Firestore'da 'lastMovementId' alanı hareketle birlikte yazılır ve
+  /// güvenlik kuralları hareket görmüş partinin silinmesine izin vermez.
+  final bool hasMovement;
+
   LotModel({
     required this.id,
     required this.productId,
@@ -17,9 +22,11 @@ class LotModel {
     required this.expiryDate,
     required this.dateType,
     required this.batchNumber,
+    this.hasMovement = false,
   });
 
   // Stok partisini Firestore'a uygun hale getirir.
+  // hasMovement bilerek yazılmaz: bu alanı yalnızca stok hareketleri yönetir.
   Map<String, dynamic> toMap() {
     return {
       'productId': productId,
@@ -41,6 +48,7 @@ class LotModel {
       expiryDate: (map['expiryDate'] as Timestamp).toDate(),
       dateType: map['dateType'] as String,
       batchNumber: map['batchNumber'] as String,
+      hasMovement: map.containsKey('lastMovementId'),
     );
   }
 }
